@@ -1,0 +1,23 @@
+# Settings for one lulu Instance. Secrets never go here: set them as environment variables.
+owner_name: Mara Quill
+assistant_name: Pip
+
+contact:
+  label: Email Mara
+  url: mailto:mara@example.com
+
+suggested_questions:
+  - What does Mara work on?
+  - Which languages does Mara use most?
+  - Is Mara open to new roles?
+
+knowledge_base: notes
+
+model:
+  provider: anthropic
+  name: claude-haiku-5-5
+
+limits:
+  message_chars: 500
+  turns: 6
+  max_tokens: 400

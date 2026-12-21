@@ -1,0 +1,9 @@
+.git
+.venv
+.scratch
+.claude
+docs
+instance
+examples
+tests
+**/__pycache__
