@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from .fakes import RecordingFakeChatModel
 from .sse import parse_events
 
-QUESTION = {"role": "visitor", "content": "Which languages does Mara use?"}
+QUESTION = {"role": "visitor", "content": "Which languages does Test Owner use?"}
 
 
 def ask(client: TestClient, turns: list[dict]) -> list[tuple[str, dict]]:
@@ -24,7 +24,10 @@ def test_chat_streams_text_then_done_answered(client: TestClient) -> None:
     *text_events, done = events
     assert len(text_events) > 1, "answer should arrive in several chunks"
     assert all(name == "text" for name, _ in text_events)
-    assert "".join(data["text"] for _, data in text_events) == "Mara writes mostly Go and Python."
+    assert (
+        "".join(data["text"] for _, data in text_events)
+        == "Test Owner writes mostly Go and Python."
+    )
     assert done == ("done", {"kind": "answered"})
 
 
@@ -44,7 +47,7 @@ def test_note_title_and_url_come_from_frontmatter_and_other_fields_are_ignored(
     ask(client, [QUESTION])
 
     prompt = prompt_text(fake_model)
-    assert "About Mara" in prompt
+    assert "About Test Owner" in prompt
     assert "https://example.com/harbour" in prompt
     assert "experience" in prompt  # no frontmatter: title defaults to the file name
     assert "draft" not in prompt
@@ -55,9 +58,9 @@ def test_recent_turns_reach_the_model_in_order(
     client: TestClient, fake_model: RecordingFakeChatModel
 ) -> None:
     turns = [
-        {"role": "visitor", "content": "Where does Mara work?"},
-        {"role": "assistant", "content": "Mara works at Tidewater Logistics."},
-        {"role": "visitor", "content": "What did she do before that?"},
+        {"role": "visitor", "content": "Where does Test Owner work?"},
+        {"role": "assistant", "content": "Test Owner works at Tidewater Logistics."},
+        {"role": "visitor", "content": "What did they do before that?"},
     ]
 
     ask(client, turns)
@@ -65,9 +68,9 @@ def test_recent_turns_reach_the_model_in_order(
     [messages] = fake_model.calls
     conversation = [(message.type, message.content) for message in messages[-3:]]
     assert conversation == [
-        ("human", "Where does Mara work?"),
-        ("ai", "Mara works at Tidewater Logistics."),
-        ("human", "What did she do before that?"),
+        ("human", "Where does Test Owner work?"),
+        ("ai", "Test Owner works at Tidewater Logistics."),
+        ("human", "What did they do before that?"),
     ]
 
 
@@ -78,7 +81,7 @@ def test_answer_prompt_names_the_assistant_and_owner(
 
     prompt = prompt_text(fake_model)
     assert "Pip" in prompt
-    assert "Mara Quill" in prompt
+    assert "Test Owner" in prompt
 
 
 def test_chat_rejects_an_unknown_role(client: TestClient) -> None:

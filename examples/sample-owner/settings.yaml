@@ -1,15 +1,14 @@
-# Settings for one lulu Instance. Secrets never go here: set them as environment variables.
-owner_name: Mara Quill
+owner_name: Test Owner
 assistant_name: Pip
 
 contact:
-  label: Email Mara
-  url: mailto:mara@example.com
+  label: Email Test Owner
+  url: mailto:owner@example.com
 
 suggested_questions:
-  - What does Mara work on?
-  - Which languages does Mara use most?
-  - Is Mara open to new roles?
+  - What does Test Owner work on?
+  - Which languages does Test Owner use most?
+  - Is Test Owner open to new roles?
 
 knowledge_base: notes
 

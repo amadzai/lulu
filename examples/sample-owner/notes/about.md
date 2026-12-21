@@ -1,12 +1,12 @@
 ---
-title: About Mara
+title: About Test Owner
 tags: [profile]
 ---
 
-# About Mara
+# About Test Owner
 
-Mara Quill is a fictional backend developer based in Lisbon, Portugal. She has worked in software for seven years.
+Test Owner is a fictional backend developer based in Lisbon, Portugal. They have worked in software for seven years.
 
-She is open to remote backend roles from mid-2027.
+They are open to remote backend roles from mid-2027.
 
-Outside work she restores old film cameras.
+Outside work they restore old film cameras.

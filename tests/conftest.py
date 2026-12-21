@@ -14,7 +14,7 @@ SECRET_ENV = {"ANTHROPIC_API_KEY": FAKE_SECRET}
 
 @pytest.fixture
 def fake_model() -> RecordingFakeChatModel:
-    return RecordingFakeChatModel(replies=["Mara writes mostly Go and Python."])
+    return RecordingFakeChatModel(replies=["Test Owner writes mostly Go and Python."])
 
 
 @pytest.fixture

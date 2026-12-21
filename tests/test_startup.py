@@ -23,7 +23,7 @@ def test_startup_fails_when_model_api_key_is_missing() -> None:
 
 def test_startup_fails_when_a_required_setting_is_missing(instance: Path) -> None:
     settings = instance / "settings.yaml"
-    settings.write_text(settings.read_text().replace("owner_name: Mara Quill\n", ""))
+    settings.write_text(settings.read_text().replace("owner_name: Test Owner\n", ""))
 
     with pytest.raises(SettingsError, match="owner_name"):
         create_app(instance, env=SECRET_ENV)

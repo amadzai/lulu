@@ -9,13 +9,13 @@ def test_public_settings_return_safe_fields(client: TestClient) -> None:
     assert response.status_code == 200
     assert response.json() == {
         "assistant_name": "Pip",
-        "owner_name": "Mara Quill",
+        "owner_name": "Test Owner",
         "suggested_questions": [
-            "What does Mara work on?",
-            "Which languages does Mara use most?",
-            "Is Mara open to new roles?",
+            "What does Test Owner work on?",
+            "Which languages does Test Owner use most?",
+            "Is Test Owner open to new roles?",
         ],
-        "contact": {"label": "Email Mara", "url": "mailto:mara@example.com"},
+        "contact": {"label": "Email Test Owner", "url": "mailto:owner@example.com"},
         "limits": {"message_chars": 500, "turns": 6},
     }
 
