@@ -39,6 +39,8 @@ class Settings(_Strict):
     assistant_name: str = Field(min_length=1)
     contact: Contact
     suggested_questions: list[str] = []
+    decline_message: str = Field(min_length=1)
+    decline_topics: list[str] = []
     knowledge_base: str = "notes"
     model: ModelSettings = ModelSettings()
     limits: Limits = Limits()

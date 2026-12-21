@@ -40,6 +40,14 @@ _Avoid_: RAG mode
 The Retrieval search method that merges vector and keyword (BM25) results. Names a search method only, never the choice between Stuffing and Retrieval.
 _Avoid_: Hybrid RAG, hybrid mode
 
+**Input guard**:
+The check every Visitor message passes before any answer, sorting it as on-topic, off-topic or an injection attempt.
+_Avoid_: Filter, moderation
+
+**Decline**:
+The fixed reply, set by the Owner, that an off-topic message or an injection attempt gets instead of an answer.
+_Avoid_: Refusal, rejection
+
 ## Running
 
 **Instance**:

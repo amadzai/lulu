@@ -17,7 +17,10 @@ def fake_model() -> RecordingFakeChatModel:
     return RecordingFakeChatModel(replies=["Test Owner writes mostly Go and Python."])
 
 
+def make_client(model: RecordingFakeChatModel) -> TestClient:
+    return TestClient(create_app(SAMPLE_OWNER, env=SECRET_ENV, chat_model=model))
+
+
 @pytest.fixture
 def client(fake_model: RecordingFakeChatModel) -> TestClient:
-    app = create_app(SAMPLE_OWNER, env=SECRET_ENV, chat_model=fake_model)
-    return TestClient(app)
+    return make_client(fake_model)

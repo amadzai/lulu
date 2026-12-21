@@ -1,16 +1,10 @@
 from fastapi.testclient import TestClient
 
+from .conftest import make_client
 from .fakes import RecordingFakeChatModel
-from .sse import parse_events
+from .sse import ask
 
 QUESTION = {"role": "visitor", "content": "Which languages does Test Owner use?"}
-
-
-def ask(client: TestClient, turns: list[dict]) -> list[tuple[str, dict]]:
-    response = client.post("/chat", json={"turns": turns})
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("text/event-stream")
-    return parse_events(response.text)
 
 
 def prompt_text(model: RecordingFakeChatModel) -> str:
@@ -101,14 +95,9 @@ def test_chat_rejects_a_conversation_that_does_not_end_with_the_visitor(
 
 
 def test_model_failure_ends_with_a_friendly_error() -> None:
-    from lulu.app import create_app
-
-    from .conftest import SAMPLE_OWNER, SECRET_ENV
-
     broken = RecordingFakeChatModel(replies=[])  # no scripted reply: the model call raises
-    client = TestClient(create_app(SAMPLE_OWNER, env=SECRET_ENV, chat_model=broken))
 
-    events = ask(client, [QUESTION])
+    events = ask(make_client(broken), [QUESTION])
 
     assert events[-1] == ("done", {"kind": "error"})
     assert events[-2][0] == "text"

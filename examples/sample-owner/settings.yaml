@@ -10,6 +10,11 @@ suggested_questions:
   - Which languages does Test Owner use most?
   - Is Test Owner open to new roles?
 
+decline_message: Sorry, Pip only answers questions about Test Owner and their work.
+decline_topics:
+  - writing code or homework for the Visitor
+  - general knowledge unrelated to Test Owner
+
 knowledge_base: notes
 
 model:

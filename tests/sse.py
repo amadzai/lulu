@@ -1,5 +1,7 @@
 import json
 
+from fastapi.testclient import TestClient
+
 
 def parse_events(body: str) -> list[tuple[str, dict]]:
     """Split a Server-Sent Events body into (event, data) pairs."""
@@ -8,3 +10,11 @@ def parse_events(body: str) -> list[tuple[str, dict]]:
         fields = dict(line.split(": ", 1) for line in block.splitlines() if ": " in line)
         events.append((fields["event"], json.loads(fields["data"])))
     return events
+
+
+def ask(client: TestClient, turns: list[dict]) -> list[tuple[str, dict]]:
+    """Post the turns to the chat endpoint and return its events."""
+    response = client.post("/chat", json={"turns": turns})
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    return parse_events(response.text)

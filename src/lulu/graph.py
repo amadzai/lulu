@@ -6,22 +6,39 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from pydantic import BaseModel
 
 from .knowledge import Note
-from .prompt import format_knowledge_base, system_prompt
+from .prompt import classifier_prompt, format_knowledge_base, system_prompt
 from .settings import Settings
 
 GENERATE = "generate"
 
 
 ContextMode = Literal["stuff", "retrieve"]
+GuardLabel = Literal["on_topic", "off_topic", "injection"]
+
+
+class GuardVerdict(BaseModel):
+    """The input guard classifier's structured output."""
+
+    label: GuardLabel
+
+
+DECLINED_LABELS: frozenset[GuardLabel] = frozenset({"off_topic", "injection"})
 
 
 class AnswerState(TypedDict):
     turns: list[BaseMessage]
+    guard_label: GuardLabel
     context_mode: ContextMode
     context: str
     answer: str
+
+
+def is_declined(state: AnswerState | dict) -> bool:
+    """Whether the input guard ended the graph with the fixed decline result."""
+    return state.get("guard_label") in DECLINED_LABELS
 
 
 def build_graph(
@@ -29,9 +46,17 @@ def build_graph(
 ) -> CompiledStateGraph:
     # Built once per Instance so the Stuffed context is the same bytes on every request.
     knowledge_base = format_knowledge_base(notes)
+    classifier = chat_model.with_structured_output(GuardVerdict)
 
-    def guard_input(state: AnswerState) -> dict:
-        return {}  # Input guards arrive with the guard ticket.
+    async def guard_input(state: AnswerState) -> dict:
+        messages = [SystemMessage(classifier_prompt(settings)), *state["turns"]]
+        verdict = GuardVerdict.model_validate(
+            await classifier.ainvoke(messages)
+        )  # some providers return a dict
+        return {"guard_label": verdict.label}
+
+    def route_by_guard(state: AnswerState) -> str:
+        return END if is_declined(state) else "choose_context"
 
     def choose_context(state: AnswerState) -> dict:
         return {"context_mode": "stuff"}  # Retrieval and auto mode arrive in later tickets.
@@ -57,7 +82,7 @@ def build_graph(
     graph.add_node("retrieve", retrieve)
     graph.add_node(GENERATE, generate)
     graph.add_edge(START, "guard_input")
-    graph.add_edge("guard_input", "choose_context")
+    graph.add_conditional_edges("guard_input", route_by_guard, ["choose_context", END])
     graph.add_conditional_edges("choose_context", route_by_context_mode, ["stuff", "retrieve"])
     graph.add_edge("stuff", GENERATE)
     graph.add_edge("retrieve", GENERATE)
