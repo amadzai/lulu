@@ -20,8 +20,9 @@ def _client_ip(request: Request, header: str | None) -> str:
     peer = request.client.host if request.client else "unknown"
     if header is None:
         return peer
+    values = ",".join(request.headers.getlist(header))  # a repeated header is not one IP either
     try:
-        return str(ip_address(request.headers.get(header, "").strip()))
+        return str(ip_address(values.strip()))
     except ValueError:
         # Falling back is safe but strict: everyone behind the proxy shares one limit.
         logger.warning("%s does not hold one IP address, check client_ip_header", header)

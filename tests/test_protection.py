@@ -124,6 +124,23 @@ def test_a_proxy_header_that_is_not_one_ip_cannot_dodge_the_rate_limit(
     assert "X-Forwarded-For" in caplog.text
 
 
+def test_a_repeated_proxy_header_cannot_dodge_the_rate_limit(instance: Path) -> None:
+    change_settings(instance, client_ip_header="Fly-Client-IP", limits={"messages_per_minute": 1})
+    client = make_client(RecordingFakeChatModel(replies=["Go."] * 2), instance)
+
+    bodies = [
+        client.post(
+            "/chat",
+            json=BODY,
+            headers=[("Fly-Client-IP", forged), ("Fly-Client-IP", "203.0.113.1")],
+        ).text
+        for forged in ("9.9.9.1", "9.9.9.2")
+    ]
+
+    kinds = [parse_events(body)[-1][1]["kind"] for body in bodies]
+    assert kinds == ["answered", "rate_limited"]
+
+
 TURNSTILE_ENV = {**SECRET_ENV, "TURNSTILE_SECRET_KEY": "turnstile-test-secret"}
 
 
