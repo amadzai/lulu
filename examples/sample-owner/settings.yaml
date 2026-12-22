@@ -19,6 +19,8 @@ decline_topics:
 allowed_origins: []
 
 knowledge_base: notes
+context_mode: stuff
+retrieval_k: 4
 
 model:
   provider: anthropic

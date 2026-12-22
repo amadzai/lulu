@@ -1,4 +1,7 @@
+import re
 import threading
+import zlib
+from collections import Counter
 from collections.abc import Iterator
 from typing import Any
 
@@ -8,6 +11,8 @@ from langchain_core.messages.ai import UsageMetadata
 from langchain_core.outputs import ChatGenerationChunk, ChatResult
 from langchain_core.runnables import Runnable, RunnableLambda
 from pydantic import Field
+
+from lulu.embeddings import ChunkEmbeddings
 
 
 class ProviderHttpError(Exception):
@@ -82,3 +87,29 @@ class RecordingFakeChatModel(GenericFakeChatModel):
             return schema(label=label)
 
         return RunnableLambda(classify)
+
+
+class RecordingFakeEmbeddings(ChunkEmbeddings):
+    """Counts words, so texts that share words are close. Records every Note text embedded."""
+
+    DIMENSIONS = 4096  # large, so few words share a slot
+    MAX_CHARS = 1500
+
+    def __init__(self) -> None:
+        self.embedded: list[str] = []
+
+    def fits(self, text: str) -> bool:
+        return len(text) <= self.MAX_CHARS
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.embedded.extend(texts)
+        return [self._vector(text) for text in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._vector(text)
+
+    def _vector(self, text: str) -> list[float]:
+        slots = Counter(
+            zlib.crc32(word.encode()) % self.DIMENSIONS for word in re.findall(r"\w+", text.lower())
+        )
+        return [float(slots[slot]) for slot in range(self.DIMENSIONS)]

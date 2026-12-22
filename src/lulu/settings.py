@@ -3,7 +3,7 @@
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import yaml
 from pydantic import (
@@ -31,6 +31,7 @@ def _browser_origin(origin: str) -> str:
     return origin
 
 
+ContextMode = Literal["stuff", "rag"]  # Stuffing or Retrieval
 Origin = Annotated[str, AfterValidator(_browser_origin)]
 
 
@@ -99,6 +100,8 @@ class Settings(_Strict):
     client_ip_header: str | None = Field(default=None, min_length=1)
     turnstile: Turnstile | None = None  # present: Turnstile is on
     knowledge_base: str = "notes"
+    context_mode: ContextMode = "stuff"
+    retrieval_k: int = Field(default=4, gt=0)  # chunks per question
     model: ModelSettings = ModelSettings()
     prices: dict[str, ModelPrice]
     limits: Limits = Limits()

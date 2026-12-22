@@ -9,7 +9,8 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY README.md ./
 COPY src ./src
 RUN uv sync --locked --no-dev
+RUN .venv/bin/python -c "from pathlib import Path; from lulu.embeddings import LocalEmbeddings; LocalEmbeddings(Path('/cache'))"
 
-ENV PATH="/app/.venv/bin:$PATH" LULU_INSTANCE=/instance LULU_DATA=/data
+ENV PATH="/app/.venv/bin:$PATH" LULU_INSTANCE=/instance LULU_DATA=/data LULU_CACHE=/cache
 EXPOSE 8000
 CMD ["lulu", "serve", "--host", "0.0.0.0", "--port", "8000"]

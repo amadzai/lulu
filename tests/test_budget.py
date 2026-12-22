@@ -15,7 +15,7 @@ from lulu.settings import SettingsError
 from lulu.store import LogEntry, SqliteStore
 
 from .conftest import SECRET_ENV, change_settings, make_client
-from .fakes import ProviderHttpError, RecordingFakeChatModel
+from .fakes import ProviderHttpError, RecordingFakeChatModel, RecordingFakeEmbeddings
 from .sse import ask, parse_events
 
 MODEL = "claude-haiku-5-5"
@@ -187,6 +187,36 @@ def test_a_running_request_reserves_its_cost_until_it_ends(instance: Path) -> No
     kinds_seen = asyncio.run(kinds_with_one_request_held_open(app, gate))
 
     assert kinds_seen == ["resting", "answered", "answered"]
+
+
+class BriefGate(threading.Event):
+    """Opens by itself, for a test where both requests are let in."""
+
+    def wait(self, timeout: float | None = None) -> bool:
+        return super().wait(0.5)
+
+
+@pytest.mark.parametrize(("context_mode", "during"), [("stuff", "resting"), ("rag", "answered")])
+def test_a_retrieval_request_reserves_only_the_chunks_it_may_send(
+    instance: Path, tmp_path: Path, context_mode: str, during: str
+) -> None:
+    for number in range(100):
+        text = f"# Topic {number}\n\n{'word ' * 250}\n"
+        (instance / "notes" / f"note{number}.md").write_text(text)
+    # Sending the whole Knowledge base costs about 0.04 dollars, and one chunk about 0.0004.
+    set_budget(instance, usd=0.01, output_per_mtok=0)
+    change_settings(instance, context_mode=context_mode, retrieval_k=1)
+    gate = BriefGate()
+    app = create_app(
+        instance,
+        SqliteStore(":memory:"),
+        env=SECRET_ENV,
+        chat_model=RecordingFakeChatModel(replies=["Go."] * 9, usage=(1, 2), gate=gate),
+        embeddings=RecordingFakeEmbeddings(),
+        cache_dir=tmp_path / "cache",
+    )
+
+    assert asyncio.run(kinds_with_one_request_held_open(app, gate))[0] == during
 
 
 class FullDiskStore(SqliteStore):

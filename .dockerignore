@@ -5,6 +5,7 @@
 docs
 instance
 data
+cache
 examples
 tests
 **/__pycache__

@@ -9,8 +9,7 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
 
-from .knowledge import Note
-from .prompt import classifier_prompt, format_knowledge_base, system_prompt
+from .prompt import classifier_prompt, system_prompt
 from .settings import Settings
 
 PROMPT_BYTES_PER_TOKEN = 3  # low on purpose, so an estimate is more likely too high than too low
@@ -36,13 +35,13 @@ def _estimate(messages: list[BaseMessage], max_tokens: int) -> Tokens:
 
 
 def build_cost_estimate(
-    settings: Settings, notes: tuple[Note, ...]
+    settings: Settings, largest_context: str
 ) -> Callable[[list[BaseMessage]], float]:
-    """What a request with these turns may cost: one classifier call and one Stuffed answer."""
+    """What a request with these turns may cost: one classifier call and one answer."""
     price = settings.prices[settings.model.name]
     prompts = (
         SystemMessage(classifier_prompt(settings)),
-        SystemMessage(system_prompt(settings, format_knowledge_base(notes))),
+        SystemMessage(system_prompt(settings, largest_context)),
     )
 
     def cost_estimate(turns: list[BaseMessage]) -> float:

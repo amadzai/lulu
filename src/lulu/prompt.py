@@ -2,6 +2,7 @@
 
 from html import escape
 
+from .chunks import Chunk
 from .knowledge import Note
 from .settings import Settings
 from .unknown import UNKNOWN_SIGNAL
@@ -11,9 +12,26 @@ def format_knowledge_base(notes: tuple[Note, ...]) -> str:
     return "\n\n".join(_format_note(note) for note in notes)
 
 
+def format_chunks(chunks: tuple[Chunk, ...]) -> str:
+    return "\n\n".join(
+        _format_part(chunk.text, title=chunk.title, section=chunk.section, url=chunk.url)
+        for chunk in chunks
+    )
+
+
+def largest_retrieval(chunks: tuple[Chunk, ...], k: int) -> str:
+    """The longest context that a search for k of these chunks can give."""
+    by_size = sorted(chunks, key=lambda chunk: len(format_chunks((chunk,)).encode()), reverse=True)
+    return format_chunks(tuple(by_size[:k]))
+
+
 def _format_note(note: Note) -> str:
-    url = f' url="{escape(note.url)}"' if note.url else ""
-    return f'<note title="{escape(note.title)}"{url}>\n{note.body}\n</note>'
+    return _format_part(note.body, title=note.title, url=note.url)
+
+
+def _format_part(text: str, **attributes: str | None) -> str:
+    shown = "".join(f' {name}="{escape(value)}"' for name, value in attributes.items() if value)
+    return f"<note{shown}>\n{text}\n</note>"
 
 
 def system_prompt(settings: Settings, context: str) -> str:

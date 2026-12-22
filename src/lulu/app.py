@@ -20,11 +20,14 @@ from langgraph.graph.state import CompiledStateGraph
 
 from .budget import Budget
 from .chat_request import MAX_BODY_BYTES, ChatRequest, MessageTooLong
+from .embeddings import ChunkEmbeddings
 from .graph import GENERATE, build_graph, is_declined
-from .knowledge import load_knowledge_base
+from .knowledge import Note, load_knowledge_base
 from .model import build_chat_model
+from .prompt import format_knowledge_base, largest_retrieval
 from .protection import TURNSTILE_HEADER, build_protection
 from .request_log import CHAT_PATH, RequestLogMiddleware, RequestRecord
+from .search_index import SearchIndex, build_search_index
 from .settings import Settings, load_secrets, load_settings
 from .store import Store
 from .unknown import split_visible
@@ -35,6 +38,8 @@ logger = logging.getLogger(__name__)
 ERROR_MESSAGE = "Sorry, something went wrong. Please try again."
 RATE_LIMITED_MESSAGE = "You've sent too many messages. Please wait a minute and try again."
 UNKNOWN_MESSAGE = "I don't know."  # used only when the model sends the bare signal
+
+DEFAULT_CACHE = "cache"  # folder for the search index and the embedding model
 
 BlockedKind = Literal["rate_limited", "resting"]
 DoneKind = Literal["answered", "unknown", "declined", "error"] | BlockedKind
@@ -134,11 +139,27 @@ def _build_accepted_turns(
     return accepted_turns
 
 
+def _open_context(
+    settings: Settings,
+    notes: tuple[Note, ...],
+    cache_dir: Path,
+    embeddings: ChunkEmbeddings | None,
+) -> tuple[SearchIndex | None, str]:
+    """The search index if the Context mode needs one, and the largest context a reply can get."""
+    if settings.context_mode == "stuff":
+        return None, format_knowledge_base(notes)
+    search_index, report = build_search_index(notes, cache_dir, embeddings)
+    logger.info("search index ready: %s", report)
+    return search_index, largest_retrieval(report.chunks, settings.retrieval_k)
+
+
 def create_app(
     instance_dir: Path,
     store: Store,
     env: Mapping[str, str] = os.environ,
     chat_model: BaseChatModel | None = None,
+    embeddings: ChunkEmbeddings | None = None,
+    cache_dir: Path = Path(DEFAULT_CACHE),
     clock: Callable[[], float] = time.monotonic,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     turnstile_transport: httpx2.AsyncBaseTransport | None = None,
@@ -146,10 +167,12 @@ def create_app(
     settings = load_settings(instance_dir)
     secrets = load_secrets(settings, env)
     notes = load_knowledge_base(instance_dir / settings.knowledge_base)
-    graph = build_graph(settings, notes, chat_model or build_chat_model(settings, secrets))
+    search_index, largest_context = _open_context(settings, notes, cache_dir, embeddings)
+    model = chat_model or build_chat_model(settings, secrets)
+    graph = build_graph(settings, notes, search_index, model)
     protect = build_protection(settings, secrets, clock, turnstile_transport)
     budget = Budget(store, settings.limits.daily_budget_usd)
-    cost_estimate = build_cost_estimate(settings, notes)
+    cost_estimate = build_cost_estimate(settings, largest_context)
     accepted_turns = _build_accepted_turns(settings, budget, cost_estimate, protect)
     app = FastAPI(title="lulu")
     app.add_exception_handler(RequestValidationError, _short_validation_error)

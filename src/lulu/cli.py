@@ -1,4 +1,4 @@
-"""Command line: `lulu serve` runs the HTTP API for one Instance."""
+"""Command line: `lulu serve` runs the HTTP API, `lulu index` builds the search index."""
 
 import argparse
 import os
@@ -7,38 +7,70 @@ from pathlib import Path
 
 import uvicorn
 
-from .app import create_app
-from .settings import SettingsError
+from .app import DEFAULT_CACHE, create_app
+from .knowledge import load_knowledge_base
+from .search_index import build_search_index
+from .settings import SettingsError, load_settings
 from .store import STORE_FILE, SqliteStore
 
 INSTANCE_ENV = "LULU_INSTANCE"
 DEFAULT_INSTANCE = "instance"
 DATA_ENV = "LULU_DATA"
 DEFAULT_DATA = "data"
+CACHE_ENV = "LULU_CACHE"
+
+
+def _add_folder(
+    parser: argparse.ArgumentParser, flag: str, env: str, default: str, use: str
+) -> None:
+    parser.add_argument(
+        flag,
+        type=Path,
+        default=Path(os.environ.get(env, default)),
+        help=f"{use} (default: ${env} or ./{default})",
+    )
+
+
+def _parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="lulu")
+    commands = parser.add_subparsers(required=True)
+    serve = commands.add_parser("serve", help="run the chat API")
+    serve.set_defaults(run=_serve)
+    index = commands.add_parser("index", help="build the search index and report what changed")
+    index.set_defaults(run=_index)
+    for command in (serve, index):
+        _add_folder(command, "--instance", INSTANCE_ENV, DEFAULT_INSTANCE, "Instance folder")
+        _add_folder(
+            command,
+            "--cache",
+            CACHE_ENV,
+            DEFAULT_CACHE,
+            "folder for the search index and the embedding model; safe to delete",
+        )
+    _add_folder(serve, "--data", DATA_ENV, DEFAULT_DATA, "folder for logs and the budget counter")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8000)
+    return parser.parse_args()
+
+
+def _serve(args: argparse.Namespace) -> None:
+    app = create_app(args.instance, SqliteStore(args.data / STORE_FILE), cache_dir=args.cache)
+    uvicorn.run(app, host=args.host, port=args.port)
+
+
+def _index(args: argparse.Namespace) -> None:
+    settings = load_settings(args.instance)
+    notes = load_knowledge_base(args.instance / settings.knowledge_base)
+    if settings.context_mode == "stuff":
+        print(f"{len(notes)} Notes. context_mode is stuff, so no search index is needed.")
+        return
+    _, report = build_search_index(notes, args.cache)
+    print(f"{len(notes)} Notes indexed as {report}.")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="lulu")
-    commands = parser.add_subparsers(dest="command", required=True)
-    serve = commands.add_parser("serve", help="run the chat API")
-    serve.add_argument(
-        "--instance",
-        type=Path,
-        default=Path(os.environ.get(INSTANCE_ENV, DEFAULT_INSTANCE)),
-        help=f"Instance folder (default: ${INSTANCE_ENV} or ./{DEFAULT_INSTANCE})",
-    )
-    serve.add_argument(
-        "--data",
-        type=Path,
-        default=Path(os.environ.get(DATA_ENV, DEFAULT_DATA)),
-        help=f"folder for logs and the budget counter (default: ${DATA_ENV} or ./{DEFAULT_DATA})",
-    )
-    serve.add_argument("--host", default="127.0.0.1")
-    serve.add_argument("--port", type=int, default=8000)
-    args = parser.parse_args()
-
+    args = _parse_args()
     try:
-        app = create_app(args.instance, SqliteStore(args.data / STORE_FILE))
+        args.run(args)
     except SettingsError as error:
-        sys.exit(f"lulu cannot start: {error}")
-    uvicorn.run(app, host=args.host, port=args.port)
+        sys.exit(f"lulu: {error}")

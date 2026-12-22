@@ -9,14 +9,13 @@ from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel
 
 from .knowledge import Note
-from .prompt import classifier_prompt, format_knowledge_base, system_prompt
-from .settings import Settings
+from .prompt import classifier_prompt, format_chunks, format_knowledge_base, system_prompt
+from .search_index import SearchIndex
+from .settings import ContextMode, Settings
 from .unknown import parse_reply
 
 GENERATE = "generate"
 
-
-ContextMode = Literal["stuff", "retrieve"]
 GuardLabel = Literal["on_topic", "off_topic", "injection"]
 
 
@@ -44,7 +43,10 @@ def is_declined(state: AnswerState | dict) -> bool:
 
 
 def build_graph(
-    settings: Settings, notes: tuple[Note, ...], chat_model: BaseChatModel
+    settings: Settings,
+    notes: tuple[Note, ...],
+    search_index: SearchIndex | None,  # needed only for Retrieval
+    chat_model: BaseChatModel,
 ) -> CompiledStateGraph:
     # Built once per Instance so the Stuffed context is the same bytes on every request.
     knowledge_base = format_knowledge_base(notes)
@@ -61,7 +63,7 @@ def build_graph(
         return END if is_declined(state) else "choose_context"
 
     def choose_context(state: AnswerState) -> dict:
-        return {"context_mode": "stuff"}  # Retrieval and auto mode arrive in later tickets.
+        return {"context_mode": settings.context_mode}
 
     def route_by_context_mode(state: AnswerState) -> ContextMode:
         return state["context_mode"]
@@ -70,7 +72,9 @@ def build_graph(
         return {"context": knowledge_base}
 
     def retrieve(state: AnswerState) -> dict:
-        raise NotImplementedError("Retrieval is not built yet")
+        assert search_index
+        chunks = search_index.search(state["turns"][-1].text, settings.retrieval_k)
+        return {"context": format_chunks(chunks)}
 
     async def generate(state: AnswerState) -> dict:
         messages = [SystemMessage(system_prompt(settings, state["context"])), *state["turns"]]
@@ -86,7 +90,9 @@ def build_graph(
     graph.add_node(GENERATE, generate)
     graph.add_edge(START, "guard_input")
     graph.add_conditional_edges("guard_input", route_by_guard, ["choose_context", END])
-    graph.add_conditional_edges("choose_context", route_by_context_mode, ["stuff", "retrieve"])
+    graph.add_conditional_edges(
+        "choose_context", route_by_context_mode, {"stuff": "stuff", "rag": "retrieve"}
+    )
     graph.add_edge("stuff", GENERATE)
     graph.add_edge("retrieve", GENERATE)
     graph.add_edge(GENERATE, END)
