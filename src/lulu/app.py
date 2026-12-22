@@ -35,7 +35,7 @@ from .usage import build_cost_estimate
 
 logger = logging.getLogger(__name__)
 
-ERROR_MESSAGE = "Sorry, something went wrong. Please try again."
+ERROR_MESSAGE = "Oops, something went wrong. Please try again."
 RATE_LIMITED_MESSAGE = "You've sent too many messages. Please wait a minute and try again."
 UNKNOWN_MESSAGE = "I don't know."  # used only when the model sends the bare signal
 

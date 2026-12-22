@@ -79,7 +79,7 @@ def test_classifier_failure_ends_with_a_friendly_error() -> None:
     events = ask(make_client(model), [OFF_TOPIC])
 
     assert events == [
-        ("text", {"text": "Sorry, something went wrong. Please try again."}),
+        ("text", {"text": "Oops, something went wrong. Please try again."}),
         ("done", {"kind": "error"}),
     ]
     assert model.calls == []
