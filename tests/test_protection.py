@@ -341,6 +341,15 @@ def test_max_tokens_from_settings_is_passed_to_the_model(instance: Path) -> None
     assert model.max_tokens == 123
 
 
+def test_the_model_client_never_retries_out_of_sight_of_the_budget(instance: Path) -> None:
+    settings = load_settings(instance)
+
+    model = build_chat_model(settings, load_secrets(settings, SECRET_ENV))
+
+    assert isinstance(model, ChatAnthropic)
+    assert model.max_retries == 0
+
+
 PREFLIGHT = {
     "Access-Control-Request-Method": "POST",
     "Access-Control-Request-Headers": "content-type, x-turnstile-token",

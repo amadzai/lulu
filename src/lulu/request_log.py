@@ -20,6 +20,7 @@ class RequestRecord:
 
     day: date  # the UTC day whose budget pays for this request
     meter: UsageMeter
+    reserved_usd: float = 0.0
     kind: str = "rejected"  # until the endpoint starts a reply
     guard_result: str | None = None
     context_mode: str | None = None
@@ -54,7 +55,7 @@ class RequestLogMiddleware:
             await self._app({**scope, "state": state}, receive, send)
         finally:
             latency_ms = round((self._clock() - started) * 1000)
-            self._budget.settle(_log_entry(record, time, latency_ms))
+            self._budget.settle(_log_entry(record, time, latency_ms), record.reserved_usd)
 
 
 def _log_entry(record: RequestRecord, time: datetime, latency_ms: int) -> LogEntry:

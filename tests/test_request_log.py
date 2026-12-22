@@ -126,6 +126,19 @@ def test_a_visitor_who_leaves_early_is_logged_as_interrupted(
     assert entry["cost_usd"] > 0
 
 
+def test_leaving_early_cannot_hide_a_message_that_is_dense_in_tokens(
+    instance: Path, store_path: Path
+) -> None:
+    model = RecordingFakeChatModel(replies=["word " * 500])
+    app = create_app(instance, SqliteStore(store_path), env=SECRET_ENV, chat_model=model)
+
+    asyncio.run(leave_after_first_text(app, content="\U00012000" * 500))
+
+    # A token holds at least one byte: 500 characters of 4 bytes, sent in both calls.
+    [entry] = logs(store_path)
+    assert entry["input_tokens"] >= 4000
+
+
 def test_only_chat_requests_are_logged(store_path: Path) -> None:
     client = make_client(RecordingFakeChatModel(replies=[]), store=SqliteStore(store_path))
 

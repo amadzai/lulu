@@ -12,4 +12,5 @@ def build_chat_model(settings: Settings, secrets: Secrets) -> BaseChatModel:
         model_provider=settings.model.provider,
         api_key=secrets.model_api_key,
         max_tokens=settings.limits.max_tokens,
+        max_retries=0,  # the budget cannot see retries made inside the provider's SDK
     )

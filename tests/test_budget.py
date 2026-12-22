@@ -1,9 +1,11 @@
 import asyncio
 import json
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -14,7 +16,7 @@ from lulu.store import LogEntry, SqliteStore
 
 from .conftest import SECRET_ENV, change_settings, make_client
 from .fakes import ProviderHttpError, RecordingFakeChatModel
-from .sse import ask
+from .sse import ask, parse_events
 
 MODEL = "claude-haiku-5-5"
 TURNS = [{"role": "visitor", "content": "Which languages does Test Owner use?"}]
@@ -120,10 +122,11 @@ def test_a_failed_reply_is_free_only_when_the_provider_refused_it(
     assert kinds(make_client(model, instance), 2) == ["error", next_kind]
 
 
-async def leave_after_first_text(app: FastAPI) -> None:
+async def leave_after_first_text(app: FastAPI, content: str = "Which languages?") -> None:
     """Post one message, then disconnect as soon as the reply starts."""
     has_text = asyncio.Event()
-    body = [{"type": "http.request", "body": json.dumps({"turns": TURNS}).encode()}]
+    turns = {"turns": [{"role": "visitor", "content": content}]}
+    body = [{"type": "http.request", "body": json.dumps(turns).encode()}]
 
     async def receive() -> dict:
         if body:
@@ -156,6 +159,34 @@ def test_a_visitor_who_leaves_early_still_spends_the_budget(instance: Path) -> N
     asyncio.run(leave_after_first_text(app))
 
     assert kinds(TestClient(app), 1) == ["resting"]
+
+
+async def kinds_with_one_request_held_open(app: FastAPI, gate: threading.Event) -> list[str]:
+    """The kinds of: a request sent while another runs, that other one, and a later one."""
+
+    async def kind() -> str:
+        response = await client.post("/chat", json={"turns": TURNS})
+        return parse_events(response.text)[-1][1]["kind"]
+
+    transport = httpx2.ASGITransport(app=app)
+    async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
+        running = asyncio.create_task(kind())
+        await asyncio.sleep(0.2)  # long enough to be accepted and reach the gate
+        during = await kind()
+        gate.set()
+        return [during, await running, await kind()]
+
+
+def test_a_running_request_reserves_its_cost_until_it_ends(instance: Path) -> None:
+    # A request may cost up to 8 dollars, but these really cost about 0.04.
+    set_budget(instance, usd=1, output_per_mtok=10_000)
+    gate = threading.Event()
+    model = RecordingFakeChatModel(replies=["Go."] * 9, usage=(1, 2), gate=gate)
+    app = create_app(instance, SqliteStore(":memory:"), env=SECRET_ENV, chat_model=model)
+
+    kinds_seen = asyncio.run(kinds_with_one_request_held_open(app, gate))
+
+    assert kinds_seen == ["resting", "answered", "answered"]
 
 
 class FullDiskStore(SqliteStore):

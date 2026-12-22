@@ -28,6 +28,7 @@ from .request_log import CHAT_PATH, RequestLogMiddleware, RequestRecord
 from .settings import Settings, load_secrets, load_settings
 from .store import Store
 from .unknown import split_visible
+from .usage import build_cost_estimate
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +109,10 @@ async def _short_validation_error(request: Request, error: Exception) -> JSONRes
 
 
 def _build_accepted_turns(
-    settings: Settings, budget: Budget, protect: Callable[[Request], Awaitable[bool]]
+    settings: Settings,
+    budget: Budget,
+    cost_estimate: Callable[[list[BaseMessage]], float],
+    protect: Callable[[Request], Awaitable[bool]],
 ) -> Callable[..., Awaitable[list[BaseMessage] | BlockedKind]]:
     async def accepted_turns(
         request: Request, body: ChatRequest, is_rate_limited: Annotated[bool, Depends(protect)]
@@ -120,9 +124,12 @@ def _build_accepted_turns(
             turns = body.to_messages(settings.limits)
         except MessageTooLong as error:
             raise HTTPException(413, str(error)) from None
-        # shortcut: requests already running are not counted yet, so a burst can pass the cap a
-        # little; reserve each request's cost up front if that ever matters.
-        return "resting" if budget.is_spent(request.state.record.day) else turns
+        record: RequestRecord = request.state.record
+        cost = cost_estimate(turns)
+        if not budget.reserve(record.day, cost):
+            return "resting"
+        record.reserved_usd = cost
+        return turns
 
     return accepted_turns
 
@@ -142,7 +149,8 @@ def create_app(
     graph = build_graph(settings, notes, chat_model or build_chat_model(settings, secrets))
     protect = build_protection(settings, secrets, clock, turnstile_transport)
     budget = Budget(store, settings.limits.daily_budget_usd)
-    accepted_turns = _build_accepted_turns(settings, budget, protect)
+    cost_estimate = build_cost_estimate(settings, notes)
+    accepted_turns = _build_accepted_turns(settings, budget, cost_estimate, protect)
     app = FastAPI(title="lulu")
     app.add_exception_handler(RequestValidationError, _short_validation_error)
     app.add_middleware(

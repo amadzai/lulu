@@ -1,3 +1,4 @@
+import threading
 from collections.abc import Iterator
 from typing import Any
 
@@ -22,6 +23,7 @@ class RecordingFakeChatModel(GenericFakeChatModel):
     order, then "on_topic". A label that is an exception is raised instead.
     break_after: the answer stream raises break_error after that many chunks.
     chunk_chars: the answer streams in pieces of that many characters, not words.
+    gate: every classifier call waits for this event, so a request can be held open.
     usage: (input, output) tokens that every call reports in its last chunk, as real
     providers do. None: the provider reports no usage.
     """
@@ -33,6 +35,7 @@ class RecordingFakeChatModel(GenericFakeChatModel):
     break_error: Exception = RuntimeError("stream broke")
     chunk_chars: int | None = None
     usage: tuple[int, int] | None = None
+    gate: threading.Event | None = None
 
     def __init__(
         self, replies: list[str], labels: list[str | Exception] | None = None, **kwargs: Any
@@ -70,6 +73,8 @@ class RecordingFakeChatModel(GenericFakeChatModel):
     def with_structured_output(self, schema: Any, **kwargs: Any) -> Runnable:
         def classify(messages: list[BaseMessage]) -> Any:
             self.classifier_calls.append(messages)
+            if self.gate:
+                self.gate.wait(timeout=5)
             label = self.labels.pop(0) if self.labels else "on_topic"
             if isinstance(label, Exception):
                 raise label

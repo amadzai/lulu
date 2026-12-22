@@ -1,23 +1,55 @@
 """Token usage of the model calls in one request, and what it cost."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
 from langchain_core.callbacks import BaseCallbackHandler
-from langchain_core.messages import AIMessage, BaseMessage
-from langchain_core.messages.utils import count_tokens_approximately
+from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
 
+from .knowledge import Note
+from .prompt import classifier_prompt, format_knowledge_base, system_prompt
 from .settings import Settings
 
-CHARS_PER_TOKEN = 3  # low on purpose, so an estimate is more likely too high than too low
+PROMPT_BYTES_PER_TOKEN = 3  # low on purpose, so an estimate is more likely too high than too low
+CALL_OVERHEAD_TOKENS = 600  # message framing, and the classifier's structured-output schema
 
 
 @dataclass(frozen=True)
 class Tokens:
     input: int
     output: int
+
+
+def _most_tokens(message: BaseMessage) -> int:
+    size = len(message.text.encode(errors="surrogatepass"))
+    if isinstance(message, SystemMessage):
+        return size // PROMPT_BYTES_PER_TOKEN  # the Owner's own text
+    return size  # a Visitor can choose text that needs one token per byte
+
+
+def _estimate(messages: list[BaseMessage], max_tokens: int) -> Tokens:
+    """What one call may use: its prompt and a full-length reply."""
+    return Tokens(CALL_OVERHEAD_TOKENS + sum(map(_most_tokens, messages)), max_tokens)
+
+
+def build_cost_estimate(
+    settings: Settings, notes: tuple[Note, ...]
+) -> Callable[[list[BaseMessage]], float]:
+    """What a request with these turns may cost: one classifier call and one Stuffed answer."""
+    price = settings.prices[settings.model.name]
+    prompts = (
+        SystemMessage(classifier_prompt(settings)),
+        SystemMessage(system_prompt(settings, format_knowledge_base(notes))),
+    )
+
+    def cost_estimate(turns: list[BaseMessage]) -> float:
+        calls = [_estimate([prompt, *turns], settings.limits.max_tokens) for prompt in prompts]
+        return sum(price.cost_usd(call.input, call.output) for call in calls)
+
+    return cost_estimate
 
 
 class UsageMeter(BaseCallbackHandler):
@@ -52,8 +84,7 @@ class UsageMeter(BaseCallbackHandler):
         run_id: UUID,
         **kwargs: Any,
     ) -> None:
-        prompt = count_tokens_approximately(messages[0], chars_per_token=CHARS_PER_TOKEN)
-        self._calls = {**self._calls, run_id: Tokens(prompt, self._max_tokens)}
+        self._calls = {**self._calls, run_id: _estimate(messages[0], self._max_tokens)}
 
     def on_llm_new_token(self, token: Any, *, run_id: UUID, **kwargs: Any) -> None:
         self._with_output |= {run_id}
@@ -71,6 +102,4 @@ class UsageMeter(BaseCallbackHandler):
         was_refused = isinstance(getattr(error, "status_code", None), int)
         if not was_refused or run_id in self._with_output:
             return  # keep the estimate: the provider may have done the work and billed it
-        # shortcut: retries inside the provider's SDK are not seen, so a call that times out
-        # and is retried counts once; set max_retries on the model if that ever matters.
         self._calls = {key: call for key, call in self._calls.items() if key != run_id}
