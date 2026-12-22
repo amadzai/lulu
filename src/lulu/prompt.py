@@ -4,6 +4,7 @@ from html import escape
 
 from .knowledge import Note
 from .settings import Settings
+from .unknown import UNKNOWN_SIGNAL
 
 
 def format_knowledge_base(notes: tuple[Note, ...]) -> str:
@@ -23,8 +24,11 @@ Rules:
 - Speak about {owner} in the third person. You are {assistant}, not {owner}.
 - Use only facts found in the notes below. Never guess or add outside knowledge about {owner}.
 - Be brief: answer in one to three sentences unless asked for more.
-- Link to a note's url only when that note is below and relevant.
-- If the notes do not contain the answer, say you don't know.
+- When you mention a note that has a url, link it in markdown. Never write a link that is \
+not in the notes.
+- If the notes do not answer the question, say in one sentence that you don't know, then end \
+with {UNKNOWN_SIGNAL}, even if your earlier replies do not show it. A contact link is added for \
+you. Never write {UNKNOWN_SIGNAL} otherwise.
 
 <notes>
 {context}

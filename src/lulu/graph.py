@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from .knowledge import Note
 from .prompt import classifier_prompt, format_knowledge_base, system_prompt
 from .settings import Settings
+from .unknown import parse_reply
 
 GENERATE = "generate"
 
@@ -34,6 +35,7 @@ class AnswerState(TypedDict):
     context_mode: ContextMode
     context: str
     answer: str
+    is_unknown: bool
 
 
 def is_declined(state: AnswerState | dict) -> bool:
@@ -73,7 +75,8 @@ def build_graph(
     async def generate(state: AnswerState) -> dict:
         messages = [SystemMessage(system_prompt(settings, state["context"])), *state["turns"]]
         reply = await chat_model.ainvoke(messages)
-        return {"answer": reply.text}
+        answer, is_unknown = parse_reply(reply.text)
+        return {"answer": answer, "is_unknown": is_unknown}
 
     graph = StateGraph(AnswerState)
     graph.add_node("guard_input", guard_input)

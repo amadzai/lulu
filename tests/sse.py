@@ -18,3 +18,8 @@ def ask(client: TestClient, turns: list[dict]) -> list[tuple[str, dict]]:
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
     return parse_events(response.text)
+
+
+def answer_text(events: list[tuple[str, dict]]) -> str:
+    """Join the text events into what the Visitor sees."""
+    return "".join(data["text"] for name, data in events if name == "text")

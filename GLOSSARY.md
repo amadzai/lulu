@@ -48,6 +48,10 @@ _Avoid_: Filter, moderation
 The fixed reply, set by the Owner, that an off-topic message or an injection attempt gets instead of an answer.
 _Avoid_: Refusal, rejection
 
+**Unknown answer**:
+A reply that says the Knowledge base does not hold the answer and gives the Owner's contact link.
+_Avoid_: Fallback, no-answer
+
 ## Running
 
 **Instance**:

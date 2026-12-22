@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 
 from .conftest import make_client
 from .fakes import RecordingFakeChatModel
-from .sse import ask
+from .sse import answer_text, ask
 
 QUESTION = {"role": "visitor", "content": "Which languages does Test Owner use?"}
 
@@ -46,6 +46,17 @@ def test_note_title_and_url_come_from_frontmatter_and_other_fields_are_ignored(
     assert "experience" in prompt  # no frontmatter: title defaults to the file name
     assert "draft" not in prompt
     assert "profile" not in prompt
+
+
+def test_each_note_carries_its_title_and_only_its_own_url(
+    client: TestClient, fake_model: RecordingFakeChatModel
+) -> None:
+    ask(client, [QUESTION])
+
+    prompt = prompt_text(fake_model)
+    assert '<note title="Harbour" url="https://example.com/harbour">' in prompt
+    assert '<note title="Stack">' in prompt
+    assert prompt.count(" url=") == 1
 
 
 def test_recent_turns_reach_the_model_in_order(
@@ -101,3 +112,12 @@ def test_model_failure_ends_with_a_friendly_error() -> None:
 
     assert events[-1] == ("done", {"kind": "error"})
     assert events[-2][0] == "text"
+
+
+def test_failure_mid_stream_ends_with_a_friendly_error_after_the_partial_answer() -> None:
+    model = RecordingFakeChatModel(replies=["Test Owner writes Go."], break_after=3)
+
+    events = ask(make_client(model), [QUESTION])
+
+    assert answer_text(events) == ("Test Owner\n\nSorry, something went wrong. Please try again.")
+    assert events[-1] == ("done", {"kind": "error"})
