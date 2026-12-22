@@ -50,7 +50,8 @@ def _sections(body: str) -> Iterator[tuple[str, str]]:
     headings = _headings(body)
     yield from _section((), lines[: headings[0].first_line if headings else None])
     path: tuple[_Heading, ...] = ()
-    for heading, following in zip(headings, (*headings[1:], None), strict=True):
+    # Not strict: a Note without headings has nothing to pair with the None.
+    for heading, following in zip(headings, (*headings[1:], None), strict=False):
         path = (*(above for above in path if above.level < heading.level), heading)
         own_lines = lines[heading.end_line : following.first_line if following else None]
         # A heading with no text of its own is kept only if no deeper heading will carry it.

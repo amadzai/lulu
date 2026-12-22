@@ -146,6 +146,15 @@ def test_a_heading_without_text_is_still_found(
     assert "Zeppelin conference" in prompt_for(client, model, "Zeppelin conference talks")
 
 
+def test_a_note_without_headings_is_found(
+    instance: Path, model: RecordingFakeChatModel, embeddings: RecordingFakeEmbeddings
+) -> None:
+    (instance / "notes" / "pets.md").write_text("A parrot called Zeppelin.\n")
+    client = rag_client(instance, model, embeddings)
+
+    assert "A parrot called Zeppelin." in prompt_for(client, model, "parrot called Zeppelin")
+
+
 def test_retrieval_searches_with_the_latest_turn(
     instance: Path, model: RecordingFakeChatModel, embeddings: RecordingFakeEmbeddings
 ) -> None:
