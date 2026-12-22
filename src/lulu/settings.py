@@ -6,9 +6,17 @@ from pathlib import Path
 from typing import Annotated
 
 import yaml
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    model_validator,
+)
 
 SETTINGS_FILE = "settings.yaml"
+TOKENS_PER_MTOK = 1_000_000
 TURNSTILE_SECRET_ENV = "TURNSTILE_SECRET_KEY"
 
 
@@ -45,6 +53,27 @@ class ModelSettings(_Strict):
     name: str = "claude-haiku-5-5"
 
 
+class TokenPrice(_Strict):
+    """Dollars per million tokens."""
+
+    input_per_mtok: float = Field(ge=0)
+    output_per_mtok: float = Field(ge=0)
+
+
+class LongPromptPrice(TokenPrice):
+    above_tokens: int = Field(gt=0)
+
+
+class ModelPrice(TokenPrice):
+    long_prompt: LongPromptPrice | None = None  # some models cost more above a prompt length
+
+    def cost_usd(self, input_tokens: int, output_tokens: int) -> float:
+        long = self.long_prompt
+        price = long if long and input_tokens > long.above_tokens else self
+        cost = input_tokens * price.input_per_mtok + output_tokens * price.output_per_mtok
+        return cost / TOKENS_PER_MTOK
+
+
 class Turnstile(_Strict):
     site_key: str = Field(min_length=1)
 
@@ -54,6 +83,7 @@ class Limits(_Strict):
     turns: int = Field(default=6, gt=0)
     max_tokens: int = Field(default=400, gt=0)
     messages_per_minute: int = Field(default=10, gt=0)
+    daily_budget_usd: float = Field(default=1, gt=0)
 
 
 class Settings(_Strict):
@@ -62,6 +92,7 @@ class Settings(_Strict):
     contact: Contact
     suggested_questions: list[str] = []
     decline_message: str = Field(min_length=1)
+    resting_message: str = Field(min_length=1)
     decline_topics: list[str] = []
     allowed_origins: list[Origin] = []  # empty: no Origin check, and no cross-origin browser access
     # Set this only behind a proxy that overwrites the header, or Visitors can fake their IP.
@@ -69,7 +100,14 @@ class Settings(_Strict):
     turnstile: Turnstile | None = None  # present: Turnstile is on
     knowledge_base: str = "notes"
     model: ModelSettings = ModelSettings()
+    prices: dict[str, ModelPrice]
     limits: Limits = Limits()
+
+    @model_validator(mode="after")
+    def _model_has_a_price(self) -> "Settings":
+        if self.model.name not in self.prices:
+            raise ValueError(f"prices must include the model in use, {self.model.name}")
+        return self
 
     def public(self) -> dict:
         """The subset a chat UI may see. Never add secrets here."""

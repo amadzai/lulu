@@ -3,7 +3,8 @@
 import logging
 import os
 import time
-from collections.abc import AsyncIterable, Callable, Mapping
+from collections.abc import AsyncIterable, Awaitable, Callable, Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -17,12 +18,15 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage
 from langgraph.graph.state import CompiledStateGraph
 
+from .budget import Budget
 from .chat_request import MAX_BODY_BYTES, ChatRequest, MessageTooLong
 from .graph import GENERATE, build_graph, is_declined
 from .knowledge import load_knowledge_base
 from .model import build_chat_model
 from .protection import TURNSTILE_HEADER, build_protection
+from .request_log import CHAT_PATH, RequestLogMiddleware, RequestRecord
 from .settings import Settings, load_secrets, load_settings
+from .store import Store
 from .unknown import split_visible
 
 logger = logging.getLogger(__name__)
@@ -31,7 +35,8 @@ ERROR_MESSAGE = "Sorry, something went wrong. Please try again."
 RATE_LIMITED_MESSAGE = "You've sent too many messages. Please wait a minute and try again."
 UNKNOWN_MESSAGE = "I don't know."  # used only when the model sends the bare signal
 
-DoneKind = Literal["answered", "unknown", "declined", "rate_limited", "error"]
+BlockedKind = Literal["rate_limited", "resting"]
+DoneKind = Literal["answered", "unknown", "declined", "error"] | BlockedKind
 
 
 def _done(kind: DoneKind, **extra: object) -> ServerSentEvent:
@@ -57,7 +62,7 @@ def _ending(settings: Settings, final_state: dict) -> list[ServerSentEvent]:
 
 
 async def _answer(
-    graph: CompiledStateGraph, settings: Settings, turns: list[BaseMessage]
+    graph: CompiledStateGraph, settings: Settings, turns: list[BaseMessage], record: RequestRecord
 ) -> AsyncIterable[ServerSentEvent]:
     """Run the graph and stream its reply as events."""
     state = {"turns": turns}
@@ -65,9 +70,13 @@ async def _answer(
     held = ""  # may be the start of the unknown signal, so not streamed yet
     has_streamed = False
     try:
-        async for part in graph.astream(state, stream_mode=["messages", "values"], version="v2"):
+        async for part in graph.astream(
+            state, {"callbacks": [record.meter]}, stream_mode=["messages", "values"], version="v2"
+        ):
             if part["type"] == "values":
                 final_state = part["data"]
+                record.guard_result = final_state.get("guard_label")
+                record.context_mode = final_state.get("context_mode")
                 continue
             if part["type"] != "messages":
                 continue
@@ -98,11 +107,33 @@ async def _short_validation_error(request: Request, error: Exception) -> JSONRes
     return JSONResponse({"detail": f"{where}: {message}"}, status_code=422)
 
 
+def _build_accepted_turns(
+    settings: Settings, budget: Budget, protect: Callable[[Request], Awaitable[bool]]
+) -> Callable[..., Awaitable[list[BaseMessage] | BlockedKind]]:
+    async def accepted_turns(
+        request: Request, body: ChatRequest, is_rate_limited: Annotated[bool, Depends(protect)]
+    ) -> list[BaseMessage] | BlockedKind:
+        """The turns for the model, or why the model must not be called."""
+        if is_rate_limited:
+            return "rate_limited"
+        try:
+            turns = body.to_messages(settings.limits)
+        except MessageTooLong as error:
+            raise HTTPException(413, str(error)) from None
+        # shortcut: requests already running are not counted yet, so a burst can pass the cap a
+        # little; reserve each request's cost up front if that ever matters.
+        return "resting" if budget.is_spent(request.state.record.day) else turns
+
+    return accepted_turns
+
+
 def create_app(
     instance_dir: Path,
+    store: Store,
     env: Mapping[str, str] = os.environ,
     chat_model: BaseChatModel | None = None,
     clock: Callable[[], float] = time.monotonic,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
     turnstile_transport: httpx2.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     settings = load_settings(instance_dir)
@@ -110,6 +141,8 @@ def create_app(
     notes = load_knowledge_base(instance_dir / settings.knowledge_base)
     graph = build_graph(settings, notes, chat_model or build_chat_model(settings, secrets))
     protect = build_protection(settings, secrets, clock, turnstile_transport)
+    budget = Budget(store, settings.limits.daily_budget_usd)
+    accepted_turns = _build_accepted_turns(settings, budget, protect)
     app = FastAPI(title="lulu")
     app.add_exception_handler(RequestValidationError, _short_validation_error)
     app.add_middleware(
@@ -118,31 +151,27 @@ def create_app(
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type", TURNSTILE_HEADER],
     )
-
-    def accepted_turns(
-        request: ChatRequest, is_rate_limited: Annotated[bool, Depends(protect)]
-    ) -> list[BaseMessage] | None:
-        """The turns for the model, or None when the Visitor is rate limited."""
-        if is_rate_limited:
-            return None
-        try:
-            return request.to_messages(settings.limits)
-        except MessageTooLong as error:
-            raise HTTPException(413, str(error)) from None
+    app.add_middleware(RequestLogMiddleware, settings=settings, budget=budget, now=now, clock=clock)
 
     @app.get("/config")
     def public_settings() -> dict:
         return settings.public()
 
-    @app.post("/chat", response_class=EventSourceResponse, max_body_size=MAX_BODY_BYTES)
+    @app.post(CHAT_PATH, response_class=EventSourceResponse, max_body_size=MAX_BODY_BYTES)
     async def chat(
-        turns: Annotated[list[BaseMessage] | None, Depends(accepted_turns)],
+        request: Request,
+        turns: Annotated[list[BaseMessage] | BlockedKind, Depends(accepted_turns)],
     ) -> AsyncIterable[ServerSentEvent]:
-        if turns is None:
-            yield _text(RATE_LIMITED_MESSAGE)
-            yield _done("rate_limited")
+        record: RequestRecord = request.state.record
+        if isinstance(turns, str):
+            record.kind = turns
+            yield _text(settings.resting_message if turns == "resting" else RATE_LIMITED_MESSAGE)
+            yield _done(turns)
             return
-        async for event in _answer(graph, settings, turns):
+        record.kind = "interrupted"  # stays so if the Visitor leaves before the done event
+        async for event in _answer(graph, settings, turns, record):
+            if event.event == "done":
+                record.kind = event.data["kind"]
             yield event
 
     return app

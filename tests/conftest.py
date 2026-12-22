@@ -7,6 +7,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from lulu.app import create_app
+from lulu.store import SqliteStore
 
 from .fakes import RecordingFakeChatModel
 
@@ -36,7 +37,8 @@ def change_settings(instance: Path, **changes: Any) -> None:
 def make_client(
     model: RecordingFakeChatModel, instance: Path = SAMPLE_OWNER, **options: Any
 ) -> TestClient:
-    return TestClient(create_app(instance, **{"env": SECRET_ENV, "chat_model": model, **options}))
+    defaults = {"store": SqliteStore(":memory:"), "env": SECRET_ENV, "chat_model": model}
+    return TestClient(create_app(instance, **{**defaults, **options}))
 
 
 @pytest.fixture

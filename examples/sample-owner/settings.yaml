@@ -11,6 +11,7 @@ suggested_questions:
   - Is Test Owner open to new roles?
 
 decline_message: Sorry, Pip only answers questions about Test Owner and their work.
+resting_message: Pip is resting for today. Please come back tomorrow, or email owner@example.com.
 decline_topics:
   - writing code or homework for the Visitor
   - general knowledge unrelated to Test Owner
@@ -23,8 +24,18 @@ model:
   provider: anthropic
   name: claude-haiku-5-5
 
+prices:
+  claude-haiku-5-5:
+    input_per_mtok: 0.10
+    output_per_mtok: 0.50
+    long_prompt:
+      above_tokens: 100000
+      input_per_mtok: 0.50
+      output_per_mtok: 2.50
+
 limits:
   message_chars: 500
   turns: 6
   max_tokens: 400
   messages_per_minute: 10
+  daily_budget_usd: 1

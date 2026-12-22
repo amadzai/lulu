@@ -3,9 +3,16 @@ from typing import Any
 
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessageChunk, BaseMessage
+from langchain_core.messages.ai import UsageMetadata
 from langchain_core.outputs import ChatGenerationChunk, ChatResult
 from langchain_core.runnables import Runnable, RunnableLambda
 from pydantic import Field
+
+
+class ProviderHttpError(Exception):
+    """The provider answered with an error status, as provider SDKs raise it."""
+
+    status_code = 529
 
 
 class RecordingFakeChatModel(GenericFakeChatModel):
@@ -13,15 +20,19 @@ class RecordingFakeChatModel(GenericFakeChatModel):
 
     Structured output (the input guard's classifier) returns the scripted labels in
     order, then "on_topic". A label that is an exception is raised instead.
-    break_after: the answer stream raises after that many chunks.
+    break_after: the answer stream raises break_error after that many chunks.
     chunk_chars: the answer streams in pieces of that many characters, not words.
+    usage: (input, output) tokens that every call reports in its last chunk, as real
+    providers do. None: the provider reports no usage.
     """
 
     calls: list[list[BaseMessage]] = Field(default_factory=list)
     labels: list[str | Exception] = Field(default_factory=list)
     classifier_calls: list[list[BaseMessage]] = Field(default_factory=list)
     break_after: int | None = None
+    break_error: Exception = RuntimeError("stream broke")
     chunk_chars: int | None = None
+    usage: tuple[int, int] | None = None
 
     def __init__(
         self, replies: list[str], labels: list[str | Exception] | None = None, **kwargs: Any
@@ -36,8 +47,16 @@ class RecordingFakeChatModel(GenericFakeChatModel):
     def _stream(self, *args: Any, **kwargs: Any) -> Iterator[ChatGenerationChunk]:
         for index, chunk in enumerate(self._chunks(*args, **kwargs)):
             if index == self.break_after:
-                raise RuntimeError("stream broke")
+                raise self.break_error
             yield chunk
+        if self.usage:
+            input_tokens, output_tokens = self.usage
+            usage = UsageMetadata(
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                total_tokens=input_tokens + output_tokens,
+            )
+            yield ChatGenerationChunk(message=AIMessageChunk(content="", usage_metadata=usage))
 
     def _chunks(self, *args: Any, **kwargs: Any) -> Iterator[ChatGenerationChunk]:
         if self.chunk_chars is None:
@@ -54,6 +73,7 @@ class RecordingFakeChatModel(GenericFakeChatModel):
             label = self.labels.pop(0) if self.labels else "on_topic"
             if isinstance(label, Exception):
                 raise label
+            RecordingFakeChatModel(replies=[label], usage=self.usage).invoke(messages)
             return schema(label=label)
 
         return RunnableLambda(classify)

@@ -10,6 +10,6 @@ COPY README.md ./
 COPY src ./src
 RUN uv sync --locked --no-dev
 
-ENV PATH="/app/.venv/bin:$PATH" LULU_INSTANCE=/instance
+ENV PATH="/app/.venv/bin:$PATH" LULU_INSTANCE=/instance LULU_DATA=/data
 EXPOSE 8000
 CMD ["lulu", "serve", "--host", "0.0.0.0", "--port", "8000"]

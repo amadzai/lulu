@@ -3,6 +3,7 @@
 CLAUDE.md
 docs/private/
 instance/
+/data/
 .venv/
 __pycache__/
 .pytest_cache/

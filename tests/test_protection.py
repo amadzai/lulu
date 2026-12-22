@@ -10,6 +10,7 @@ from langchain_anthropic import ChatAnthropic
 from lulu.app import create_app
 from lulu.model import build_chat_model
 from lulu.settings import SettingsError, load_secrets, load_settings
+from lulu.store import SqliteStore
 
 from .conftest import SECRET_ENV, change_settings, make_client
 from .fakes import RecordingFakeChatModel
@@ -248,7 +249,7 @@ def test_startup_fails_when_turnstile_is_on_without_its_secret(instance: Path) -
     change_settings(instance, turnstile={"site_key": "site-key-1"})
 
     with pytest.raises(SettingsError, match="TURNSTILE_SECRET_KEY"):
-        create_app(instance, env=SECRET_ENV)
+        create_app(instance, SqliteStore(":memory:"), env=SECRET_ENV)
 
 
 def test_public_settings_include_the_site_key_only_when_turnstile_is_on(
@@ -394,4 +395,4 @@ def test_startup_fails_on_an_allowed_origin_no_browser_would_send(
     change_settings(instance, allowed_origins=[origin])
 
     with pytest.raises(SettingsError, match="allowed_origins"):
-        create_app(instance, env=SECRET_ENV)
+        create_app(instance, SqliteStore(":memory:"), env=SECRET_ENV)

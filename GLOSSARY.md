@@ -52,6 +52,10 @@ _Avoid_: Refusal, rejection
 A reply that says the Knowledge base does not hold the answer and gives the Owner's contact link.
 _Avoid_: Fallback, no-answer
 
+**Resting**:
+What the chat does once the day's spend reaches the Owner's daily budget: it gives a fixed reply, without calling the model, until the next UTC day.
+_Avoid_: Offline, paused
+
 ## Running
 
 **Instance**:

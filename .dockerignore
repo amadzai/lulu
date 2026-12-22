@@ -4,6 +4,7 @@
 .claude
 docs
 instance
+data
 examples
 tests
 **/__pycache__
