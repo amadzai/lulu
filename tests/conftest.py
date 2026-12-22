@@ -1,6 +1,9 @@
+import shutil
 from pathlib import Path
+from typing import Any
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from lulu.app import create_app
@@ -17,8 +20,23 @@ def fake_model() -> RecordingFakeChatModel:
     return RecordingFakeChatModel(replies=["Test Owner writes mostly Go and Python."])
 
 
-def make_client(model: RecordingFakeChatModel) -> TestClient:
-    return TestClient(create_app(SAMPLE_OWNER, env=SECRET_ENV, chat_model=model))
+@pytest.fixture
+def instance(tmp_path: Path) -> Path:
+    copy = tmp_path / "instance"
+    shutil.copytree(SAMPLE_OWNER, copy)
+    return copy
+
+
+def change_settings(instance: Path, **changes: Any) -> None:
+    """Set top-level keys in a copied Instance's settings file."""
+    path = instance / "settings.yaml"
+    path.write_text(yaml.safe_dump({**yaml.safe_load(path.read_text()), **changes}))
+
+
+def make_client(
+    model: RecordingFakeChatModel, instance: Path = SAMPLE_OWNER, **options: Any
+) -> TestClient:
+    return TestClient(create_app(instance, **{"env": SECRET_ENV, "chat_model": model, **options}))
 
 
 @pytest.fixture

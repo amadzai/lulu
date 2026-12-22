@@ -2,48 +2,36 @@
 
 import logging
 import os
-from collections.abc import AsyncIterable, Mapping
+import time
+from collections.abc import AsyncIterable, Callable, Mapping
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import FastAPI
+import httpx2
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from langchain_core.messages import BaseMessage
+from langgraph.graph.state import CompiledStateGraph
 
+from .chat_request import MAX_BODY_BYTES, ChatRequest, MessageTooLong
 from .graph import GENERATE, build_graph, is_declined
 from .knowledge import load_knowledge_base
 from .model import build_chat_model
+from .protection import TURNSTILE_HEADER, build_protection
 from .settings import Settings, load_secrets, load_settings
 from .unknown import split_visible
 
 logger = logging.getLogger(__name__)
 
 ERROR_MESSAGE = "Sorry, something went wrong. Please try again."
+RATE_LIMITED_MESSAGE = "You've sent too many messages. Please wait a minute and try again."
 UNKNOWN_MESSAGE = "I don't know."  # used only when the model sends the bare signal
 
-DoneKind = Literal["answered", "unknown", "declined", "error"]
-
-
-class Turn(BaseModel):
-    role: Literal["visitor", "assistant"]
-    content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-
-    def to_message(self) -> BaseMessage:
-        if self.role == "visitor":
-            return HumanMessage(self.content)
-        return AIMessage(self.content)
-
-
-class ChatRequest(BaseModel):
-    turns: list[Turn] = Field(min_length=1)
-
-    @model_validator(mode="after")
-    def _ends_with_visitor(self) -> "ChatRequest":
-        if self.turns[-1].role != "visitor":
-            raise ValueError("the last turn must be from the visitor")
-        return self
+DoneKind = Literal["answered", "unknown", "declined", "rate_limited", "error"]
 
 
 def _done(kind: DoneKind, **extra: object) -> ServerSentEvent:
@@ -68,51 +56,93 @@ def _ending(settings: Settings, final_state: dict) -> list[ServerSentEvent]:
     return [_done("answered")]
 
 
+async def _answer(
+    graph: CompiledStateGraph, settings: Settings, turns: list[BaseMessage]
+) -> AsyncIterable[ServerSentEvent]:
+    """Run the graph and stream its reply as events."""
+    state = {"turns": turns}
+    final_state: dict = {}
+    held = ""  # may be the start of the unknown signal, so not streamed yet
+    has_streamed = False
+    try:
+        async for part in graph.astream(state, stream_mode=["messages", "values"], version="v2"):
+            if part["type"] == "values":
+                final_state = part["data"]
+                continue
+            if part["type"] != "messages":
+                continue
+            chunk, metadata = part["data"]
+            if metadata.get("langgraph_node") != GENERATE:
+                continue
+            visible, held = split_visible(held + chunk.text)
+            if visible:
+                has_streamed = True
+                yield _text(visible)
+    except Exception:
+        logger.exception("chat request failed")
+        yield _text(f"\n\n{ERROR_MESSAGE}" if has_streamed else ERROR_MESSAGE)
+        yield _done("error")
+        return
+    if held:
+        yield _text(held)
+    for event in _ending(settings, final_state):
+        yield event
+
+
+async def _short_validation_error(request: Request, error: Exception) -> JSONResponse:
+    """FastAPI's default 422 body echoes the whole input back."""
+    assert isinstance(error, RequestValidationError)
+    first = error.errors()[0]
+    where = ".".join(str(part) for part in first["loc"])
+    message = first["msg"].removeprefix("Value error, ")
+    return JSONResponse({"detail": f"{where}: {message}"}, status_code=422)
+
+
 def create_app(
     instance_dir: Path,
     env: Mapping[str, str] = os.environ,
     chat_model: BaseChatModel | None = None,
+    clock: Callable[[], float] = time.monotonic,
+    turnstile_transport: httpx2.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     settings = load_settings(instance_dir)
     secrets = load_secrets(settings, env)
     notes = load_knowledge_base(instance_dir / settings.knowledge_base)
     graph = build_graph(settings, notes, chat_model or build_chat_model(settings, secrets))
+    protect = build_protection(settings, secrets, clock, turnstile_transport)
     app = FastAPI(title="lulu")
+    app.add_exception_handler(RequestValidationError, _short_validation_error)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.allowed_origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", TURNSTILE_HEADER],
+    )
+
+    def accepted_turns(
+        request: ChatRequest, is_rate_limited: Annotated[bool, Depends(protect)]
+    ) -> list[BaseMessage] | None:
+        """The turns for the model, or None when the Visitor is rate limited."""
+        if is_rate_limited:
+            return None
+        try:
+            return request.to_messages(settings.limits)
+        except MessageTooLong as error:
+            raise HTTPException(413, str(error)) from None
 
     @app.get("/config")
     def public_settings() -> dict:
         return settings.public()
 
-    @app.post("/chat", response_class=EventSourceResponse)
-    async def chat(request: ChatRequest) -> AsyncIterable[ServerSentEvent]:
-        state = {"turns": [turn.to_message() for turn in request.turns]}
-        final_state: dict = {}
-        held = ""  # may be the start of the unknown signal, so not streamed yet
-        has_streamed = False
-        try:
-            async for part in graph.astream(
-                state, stream_mode=["messages", "values"], version="v2"
-            ):
-                if part["type"] == "values":
-                    final_state = part["data"]
-                    continue
-                if part["type"] != "messages":
-                    continue
-                chunk, metadata = part["data"]
-                if metadata.get("langgraph_node") != GENERATE:
-                    continue
-                visible, held = split_visible(held + chunk.text)
-                if visible:
-                    has_streamed = True
-                    yield _text(visible)
-        except Exception:
-            logger.exception("chat request failed")
-            yield _text(f"\n\n{ERROR_MESSAGE}" if has_streamed else ERROR_MESSAGE)
-            yield _done("error")
+    @app.post("/chat", response_class=EventSourceResponse, max_body_size=MAX_BODY_BYTES)
+    async def chat(
+        turns: Annotated[list[BaseMessage] | None, Depends(accepted_turns)],
+    ) -> AsyncIterable[ServerSentEvent]:
+        if turns is None:
+            yield _text(RATE_LIMITED_MESSAGE)
+            yield _done("rate_limited")
             return
-        if held:
-            yield _text(held)
-        for event in _ending(settings, final_state):
+        async for event in _answer(graph, settings, turns):
             yield event
 
     return app

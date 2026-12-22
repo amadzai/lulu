@@ -15,6 +15,8 @@ decline_topics:
   - writing code or homework for the Visitor
   - general knowledge unrelated to Test Owner
 
+allowed_origins: []
+
 knowledge_base: notes
 
 model:
@@ -25,3 +27,4 @@ limits:
   message_chars: 500
   turns: 6
   max_tokens: 400
+  messages_per_minute: 10
