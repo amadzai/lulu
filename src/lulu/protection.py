@@ -22,6 +22,8 @@ def _client_ip(request: Request, header: str | None) -> str:
         return peer
     values = ",".join(request.headers.getlist(header))  # a repeated header is not one IP either
     try:
+        if "%" in values:  # an IPv6 zone may hold any text, even a comma and a second IP
+            raise ValueError("IPv6 zone")
         return str(ip_address(values.strip()))
     except ValueError:
         # Falling back is safe but strict: everyone behind the proxy shares one limit.

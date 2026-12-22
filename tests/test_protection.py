@@ -141,6 +141,23 @@ def test_a_repeated_proxy_header_cannot_dodge_the_rate_limit(instance: Path) -> 
     assert kinds == ["answered", "rate_limited"]
 
 
+@pytest.mark.parametrize("is_repeated", [True, False])
+def test_an_ipv6_zone_cannot_hide_a_second_ip_from_the_rate_limit(
+    instance: Path, is_repeated: bool
+) -> None:
+    change_settings(instance, client_ip_header="X-Forwarded-For", limits={"messages_per_minute": 1})
+    client = make_client(RecordingFakeChatModel(replies=["Go."] * 2), instance)
+
+    kinds = []
+    for forged in ("2001:db8:0:1::1%x", "2001:db8:0:2::1%x"):
+        values = [forged, "203.0.113.1"] if is_repeated else [f"{forged},203.0.113.1"]
+        headers = [("X-Forwarded-For", value) for value in values]
+        response = client.post("/chat", json=BODY, headers=headers)
+        kinds.append(parse_events(response.text)[-1][1]["kind"])
+
+    assert kinds == ["answered", "rate_limited"]
+
+
 TURNSTILE_ENV = {**SECRET_ENV, "TURNSTILE_SECRET_KEY": "turnstile-test-secret"}
 
 
