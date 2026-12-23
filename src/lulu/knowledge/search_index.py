@@ -10,11 +10,11 @@ from pathlib import Path
 
 import sqlite_vec
 
+from ..settings import SettingsError
 from .chunks import Chunk, split_notes
 from .embeddings import EMBEDDING_MODEL, ChunkEmbeddings, LocalEmbeddings
 from .keywords import keyword_query
-from .knowledge import Note
-from .settings import SettingsError
+from .notes import Note
 
 INDEX_FILE = "index.db"
 LOCK_TIMEOUT_SECONDS = 60  # another update may be embedding a large Knowledge base

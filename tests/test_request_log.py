@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from lulu.app import create_app
-from lulu.store import SqliteStore
+from lulu.api.app import create_app
+from lulu.storage.store import SqliteStore
 
 from .conftest import SECRET_ENV, change_settings, make_client, token_price
 from .fakes import RecordingFakeChatModel, RecordingFakeEmbeddings

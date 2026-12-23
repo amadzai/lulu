@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 
 from markdown_it import MarkdownIt
 
-from .knowledge import Note
+from .notes import Note
 
 PATH_SEPARATOR = " > "
 BREAKS = ("\n\n", "\n", ". ", " ")  # where to cut a long section, best first

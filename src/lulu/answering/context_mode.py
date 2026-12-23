@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from .settings import ContextMode, Settings
+from ..settings import ContextMode, Settings
 from .usage import estimate_prompt_tokens
 
 

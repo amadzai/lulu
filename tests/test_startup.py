@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from lulu.app import create_app
+from lulu.api.app import create_app
 from lulu.settings import SettingsError
-from lulu.store import SqliteStore
+from lulu.storage.store import SqliteStore
 
 from .conftest import SAMPLE_OWNER, SECRET_ENV, change_settings
 

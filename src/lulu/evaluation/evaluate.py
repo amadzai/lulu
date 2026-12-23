@@ -11,16 +11,16 @@ from langchain_core.language_models import BaseChatModel
 from langgraph.graph.state import CompiledStateGraph
 from langsmith import tracing_context
 
-from .embeddings import ChunkEmbeddings
+from ..answering.graph import build_graph, reply_kind
+from ..answering.model import build_chat_model
+from ..answering.usage import UsageMeter
+from ..knowledge.embeddings import ChunkEmbeddings
+from ..knowledge.notes import load_knowledge_base
+from ..knowledge.search_index import build_search_index
+from ..settings import ContextMode, Settings, load_secrets, load_settings
 from .eval_report import EvalReport, QuestionResult, Run
-from .graph import build_graph, reply_kind
 from .judge import Judge, build_judge
-from .knowledge import load_knowledge_base
-from .model import build_chat_model
 from .question_set import Question, load_question_set, states
-from .search_index import build_search_index
-from .settings import ContextMode, Settings, load_secrets, load_settings
-from .usage import UsageMeter
 
 RUNS_PER_MODE = 3  # so that one lucky run cannot hide a flaky answer
 RUNS_AT_ONCE = 4

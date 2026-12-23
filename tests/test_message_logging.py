@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from lulu.store import SqliteStore
+from lulu.storage.store import SqliteStore
 
 from .conftest import change_settings, make_client
 from .fakes import RecordingFakeChatModel

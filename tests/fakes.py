@@ -12,7 +12,7 @@ from langchain_core.outputs import ChatGenerationChunk, ChatResult
 from langchain_core.runnables import Runnable, RunnableLambda
 from pydantic import Field
 
-from lulu.embeddings import ChunkEmbeddings
+from lulu.knowledge.embeddings import ChunkEmbeddings
 
 
 class ProviderHttpError(Exception):

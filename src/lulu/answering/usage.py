@@ -10,8 +10,8 @@ from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from langchain_core.messages.ai import UsageMetadata
 from langchain_core.outputs import ChatGeneration, LLMResult
 
+from ..settings import Settings, Tokens
 from .prompt import classifier_prompt, is_marked_for_caching
-from .settings import Settings, Tokens
 
 # Low on purpose, so an estimate is more likely too high than too low: English Notes and
 # prompts measured 2.2 to 3.0 on claude-haiku-5-5.

@@ -7,10 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 from langchain_anthropic import ChatAnthropic
 
-from lulu.app import create_app
-from lulu.model import build_chat_model
+from lulu.answering.model import build_chat_model
+from lulu.api.app import create_app
 from lulu.settings import SettingsError, load_secrets, load_settings
-from lulu.store import SqliteStore
+from lulu.storage.store import SqliteStore
 
 from .conftest import SECRET_ENV, change_settings, make_client
 from .fakes import RecordingFakeChatModel

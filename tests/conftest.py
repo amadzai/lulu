@@ -6,8 +6,8 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from lulu.app import create_app
-from lulu.store import SqliteStore
+from lulu.api.app import create_app
+from lulu.storage.store import SqliteStore
 
 from .fakes import RecordingFakeChatModel
 

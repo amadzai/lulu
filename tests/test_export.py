@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from lulu.cli import main
-from lulu.store import SqliteStore
+from lulu.storage.store import SqliteStore
 
 from .conftest import change_settings, make_client
 from .fakes import RecordingFakeChatModel

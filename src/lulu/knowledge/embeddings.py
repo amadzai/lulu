@@ -5,7 +5,7 @@ from pathlib import Path
 
 from langchain_core.embeddings import Embeddings
 
-from .settings import SettingsError
+from ..settings import SettingsError
 
 EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 MODEL_MAX_TOKENS = 512  # the model ignores the rest of a longer text

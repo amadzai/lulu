@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from lulu.cli import main
-from lulu.evaluate import evaluate
+from lulu.evaluation.evaluate import evaluate
 from lulu.settings import SettingsError
 
 from .conftest import SAMPLE_OWNER, SECRET_ENV, change_settings, token_price

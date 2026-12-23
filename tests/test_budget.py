@@ -10,9 +10,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from lulu.app import create_app
+from lulu.api.app import create_app
 from lulu.settings import SettingsError
-from lulu.store import LogEntry, SqliteStore
+from lulu.storage.store import LogEntry, SqliteStore
 
 from .conftest import SECRET_ENV, change_settings, make_client, token_price
 from .fakes import ProviderHttpError, RecordingFakeChatModel, RecordingFakeEmbeddings

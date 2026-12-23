@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from .settings import SettingsError
+from ..settings import SettingsError
 
 logger = logging.getLogger(__name__)
 FRONTMATTER_FENCE = "---"

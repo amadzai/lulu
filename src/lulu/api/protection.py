@@ -7,8 +7,8 @@ from ipaddress import ip_address
 import httpx2
 from fastapi import HTTPException, Request
 
+from ..settings import Secrets, Settings
 from .rate_limit import RateLimiter
-from .settings import Secrets, Settings
 from .turnstile import TurnstileUnavailable, is_human
 
 logger = logging.getLogger(__name__)

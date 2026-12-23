@@ -7,10 +7,10 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from .chat_request import ChatRequest, MessageTooLong
-from .graph import ReplyKind
-from .knowledge import Note
-from .settings import Limits, SettingsError, load_yaml
+from ..answering.graph import ReplyKind
+from ..api.chat_request import ChatRequest, MessageTooLong
+from ..knowledge.notes import Note
+from ..settings import Limits, SettingsError, load_yaml
 
 QUESTIONS_FILE = "eval.yaml"
 

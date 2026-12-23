@@ -7,10 +7,10 @@ from itertools import groupby
 from statistics import mean, median
 from typing import Literal
 
-from .export import printable
-from .graph import ReplyKind
+from ..answering.graph import ReplyKind
+from ..settings import ContextMode, Settings
+from ..storage.export import printable
 from .question_set import Question, states
-from .settings import ContextMode, Settings
 
 MODE_NAMES: dict[ContextMode, str] = {"stuff": "Stuffing", "rag": "Retrieval"}
 

@@ -4,9 +4,9 @@ from html import escape
 
 from langchain_core.messages import BaseMessage, SystemMessage
 
-from .chunks import Chunk
-from .knowledge import Note
-from .settings import ContextMode, Settings
+from ..knowledge.chunks import Chunk
+from ..knowledge.notes import Note
+from ..settings import ContextMode, Settings
 from .unknown import UNKNOWN_SIGNAL
 
 CACHE_FOR_5_MINUTES = {"type": "ephemeral"}  # Anthropic's name for its default lifetime

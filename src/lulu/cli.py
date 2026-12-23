@@ -8,15 +8,15 @@ from pathlib import Path
 
 import uvicorn
 
-from .app import DEFAULT_CACHE, create_app
-from .context_mode import choose_context_mode
-from .evaluate import evaluate
-from .export import format_messages
-from .knowledge import load_knowledge_base
-from .prompt import format_knowledge_base
-from .search_index import build_search_index
+from .answering.context_mode import choose_context_mode
+from .answering.prompt import format_knowledge_base
+from .api.app import DEFAULT_CACHE, create_app
+from .evaluation.evaluate import evaluate
+from .knowledge.notes import load_knowledge_base
+from .knowledge.search_index import build_search_index
 from .settings import SettingsError, load_settings
-from .store import STORE_FILE, SqliteStore
+from .storage.export import format_messages
+from .storage.store import STORE_FILE, SqliteStore
 
 INSTANCE_ENV = "LULU_INSTANCE"
 DEFAULT_INSTANCE = "instance"

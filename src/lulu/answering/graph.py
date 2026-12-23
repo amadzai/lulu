@@ -8,10 +8,10 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel
 
-from .knowledge import Note
+from ..knowledge.notes import Note
+from ..knowledge.search_index import SearchIndex
+from ..settings import ContextMode, Settings
 from .prompt import answer_message, classifier_prompt, format_chunks, format_knowledge_base
-from .search_index import SearchIndex
-from .settings import ContextMode, Settings
 from .unknown import parse_reply
 
 GENERATE = "generate"

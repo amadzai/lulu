@@ -7,7 +7,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Protocol
 
-from .settings import SettingsError
+from ..settings import SettingsError
 
 STORE_FILE = "lulu.db"
 LOCK_TIMEOUT_S = 1

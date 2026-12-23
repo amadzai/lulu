@@ -5,7 +5,7 @@ from typing import Any
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 
-from .settings import Secrets, Settings
+from ..settings import Secrets, Settings
 
 
 def build_chat_model(settings: Settings, secrets: Secrets) -> BaseChatModel:

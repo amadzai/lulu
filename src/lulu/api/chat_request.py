@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from .settings import Limits, Settings
+from ..settings import Limits, Settings
 
 MAX_BODY_BYTES = 256 * 1024
 CONVERSATION_HEADER = "X-Conversation-ID"
