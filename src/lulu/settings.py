@@ -61,6 +61,8 @@ class Contact(_Strict):
 class ModelSettings(_Strict):
     provider: str = "anthropic"
     name: str = "claude-haiku-5-5"
+    # How much the model thinks. None: the provider's default. Not every model accepts it.
+    effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
 
 
 @dataclass(frozen=True)
@@ -109,7 +111,7 @@ class Turnstile(_Strict):
 class Limits(_Strict):
     message_chars: int = Field(default=500, gt=0)
     turns: int = Field(default=6, gt=0)
-    max_tokens: int = Field(default=400, gt=0)
+    max_tokens: int = Field(default=1000, gt=0)  # per model call, thinking included
     messages_per_minute: int = Field(default=10, gt=0)
     daily_budget_usd: float = Field(default=1, gt=0)
 

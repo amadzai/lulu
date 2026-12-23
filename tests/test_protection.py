@@ -331,6 +331,17 @@ def test_an_invalid_request_gets_a_short_error_that_does_not_echo_it(client: Tes
     assert response.json() == {"detail": "body: the last turn must be from the visitor"}
 
 
+@pytest.mark.parametrize("effort", ["low", None])
+def test_effort_from_settings_is_passed_to_the_model(instance: Path, effort: str | None) -> None:
+    change_settings(instance, model={"name": "claude-haiku-5-5", "effort": effort})
+    settings = load_settings(instance)
+
+    model = build_chat_model(settings, load_secrets(settings, SECRET_ENV))
+
+    assert isinstance(model, ChatAnthropic)
+    assert model.reasoning_effort == effort
+
+
 def test_max_tokens_from_settings_is_passed_to_the_model(instance: Path) -> None:
     change_settings(instance, limits={"max_tokens": 123})
     settings = load_settings(instance)

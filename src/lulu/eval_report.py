@@ -66,8 +66,10 @@ class QuestionResult:
             yield f"    expected {self.question.expect}, got {kind} ({count}x)"
         for fact, count in Counter(fact for run in wrong for fact in run.missing).items():
             yield f"    not stated: {fact} ({count}x)"
-        if wrong[0].reply:
-            yield f"    first wrong reply: {printable(wrong[0].reply)}"
+        first_by_kind = {run.kind: run for run in reversed(wrong)}
+        for kind, run in reversed(first_by_kind.items()):
+            if run.reply:
+                yield f"    first wrong reply ({kind}): {printable(run.reply)}"
 
 
 @dataclass(frozen=True)

@@ -52,7 +52,7 @@ def test_one_wrong_run_fails_the_question_and_shows_the_reply(instance: Path) ->
     report = run_eval(instance, model, LISBON)
 
     assert "  Stuffing: FAIL, 1 of 3 runs\n    not stated: Lisbon (1x)" in report
-    assert "first wrong reply: Porto." in report
+    assert "first wrong reply (answered): Porto." in report
     assert "Passed: Stuffing 0 of 1, Retrieval 1 of 1" in report
 
 
@@ -80,6 +80,15 @@ def test_a_fact_is_matched_as_whole_words(
 
     assert (not model.judge_calls) == is_matched
     assert ("  Stuffing: pass" in report) == is_matched
+
+
+def test_a_failed_run_is_explained_even_after_a_wrong_answer(instance: Path) -> None:
+    model = RecordingFakeChatModel(replies=["Porto.", "", "Porto.", *["Lisbon."] * 3], usage=(9, 9))
+
+    report = run_eval(instance, model, LISBON)
+
+    assert "first wrong reply (answered): Porto." in report
+    assert "first wrong reply (error): EmptyReply: no text after 9 output tokens" in report
 
 
 def test_the_judge_decides_only_on_facts_the_match_did_not_find(instance: Path) -> None:
@@ -217,6 +226,15 @@ def test_a_failed_answer_call_keeps_the_recall_score(instance: Path) -> None:
     assert "expected answered, got error (3x)" in report
     assert "the search found 1 of 1 facts" in report
     assert "  Retrieval: no replies" in report
+
+
+def test_an_empty_reply_is_an_error_that_says_why_the_model_stopped(instance: Path) -> None:
+    model = RecordingFakeChatModel(replies=[""] * RUNS, usage=(1000, 400), stop_reason="max_tokens")
+
+    report = run_eval(instance, model, LISBON)
+
+    assert "expected answered, got error (3x)" in report
+    assert "EmptyReply: no text after 400 output tokens, stop reason: max_tokens" in report
 
 
 def test_a_failed_call_fails_its_run_and_the_eval_goes_on(instance: Path) -> None:

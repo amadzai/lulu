@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from .conftest import make_client
@@ -120,4 +121,14 @@ def test_failure_mid_stream_ends_with_a_friendly_error_after_the_partial_answer(
     events = ask(make_client(model), [QUESTION])
 
     assert answer_text(events) == ("Test Owner\n\nOops, something went wrong. Please try again.")
+    assert events[-1] == ("done", {"kind": "error"})
+
+
+@pytest.mark.parametrize("reply", ["", " \n"])
+def test_an_empty_reply_is_shown_as_an_error(reply: str) -> None:
+    model = RecordingFakeChatModel(replies=[reply], usage=(1000, 400), stop_reason="max_tokens")
+
+    events = ask(make_client(model), [QUESTION])
+
+    assert answer_text(events).strip() == "Oops, something went wrong. Please try again."
     assert events[-1] == ("done", {"kind": "error"})

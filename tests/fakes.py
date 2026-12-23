@@ -30,6 +30,7 @@ class RecordingFakeChatModel(GenericFakeChatModel):
     An exception is raised instead.
     break_after: the answer stream raises break_error after that many chunks.
     chunk_chars: the answer streams in pieces of that many characters, not words.
+    stop_reason: why the model stopped, reported with the usage.
     gate: every classifier call waits for this event, so a request can be held open.
     usage: (input, output) tokens that every call reports, a streamed one in its last
     chunk, as real providers do. None: the provider reports no usage.
@@ -48,6 +49,7 @@ class RecordingFakeChatModel(GenericFakeChatModel):
     usage: tuple[int, int] | None = None
     cached: tuple[int, int] | None = None
     cache_write_name: str = "cache_creation"
+    stop_reason: str = "end_turn"
     gate: threading.Event | None = None
 
     def __init__(
@@ -59,7 +61,9 @@ class RecordingFakeChatModel(GenericFakeChatModel):
     def _generate(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> ChatResult:
         self.calls.append(messages)
         result = super()._generate(messages, *args, **kwargs)
-        cast(AIMessage, result.generations[0].message).usage_metadata = self._reported_usage()
+        message = cast(AIMessage, result.generations[0].message)
+        message.usage_metadata = self._reported_usage()
+        message.response_metadata = {"finish_reason": self.stop_reason}
         return result
 
     def _stream(self, *args: Any, **kwargs: Any) -> Iterator[ChatGenerationChunk]:
@@ -68,7 +72,11 @@ class RecordingFakeChatModel(GenericFakeChatModel):
                 raise self.break_error
             yield chunk
         if self.usage:
-            message = AIMessageChunk(content="", usage_metadata=self._reported_usage())
+            message = AIMessageChunk(
+                content="",
+                usage_metadata=self._reported_usage(),
+                response_metadata={"finish_reason": self.stop_reason},
+            )
             yield ChatGenerationChunk(message=message)
 
     def _reported_usage(self) -> UsageMetadata | None:

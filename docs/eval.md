@@ -49,6 +49,6 @@ A good set has questions that use other words than your Notes, facts spread over
 - **Facts:** each fact is first looked up in the answer as whole words. Only if it isn't there does the model judge whether the answer states it in other words. The lookup does not understand "not", so "doesn't use Go" counts as stating `Go`. Avoid facts that repeat a word of the question.
 - **Retrieval recall:** how many facts were in the chunks the search found. A fact listed as missed there is a search problem. A fact that was found but not stated is a model mistake.
 - **Cost and time:** per reply and Context mode, with the input guard and without the judge. The runs come close together, so most of them find the prompt in the provider's cache. The cold-cache figure is what a reply costs when nobody has asked anything for a while. The last line is the cost of the whole eval, judge included.
-- **Errors:** a failed model call fails its run. lulu does not retry, so a busy provider can fail a question. Run the eval again before you change anything.
+- **Errors:** a failed model call fails its run, and so does a reply without any text. `stop reason: max_tokens` there means the model used up `max_tokens` before it wrote anything, for example by thinking. Raise it, or lower `model.effort`. lulu does not retry, so a busy provider can fail a question. Run the eval again before you change anything.
 
 To set `stuffing_threshold_tokens`, compare the two cost lines, with the cold figures if your chat is quiet, and the two pass counts.

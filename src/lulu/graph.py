@@ -3,7 +3,7 @@
 from typing import Literal, TypedDict
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import BaseMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel
@@ -18,6 +18,15 @@ GENERATE = "generate"
 
 ReplyKind = Literal["answered", "unknown", "declined"]
 GuardLabel = Literal["on_topic", "off_topic", "injection"]
+
+
+class EmptyReply(Exception):
+    """The model ended its answer without any text for the Visitor."""
+
+    def __init__(self, reply: AIMessage) -> None:
+        tokens = reply.usage_metadata["output_tokens"] if reply.usage_metadata else "unknown"
+        reason = reply.response_metadata.get("finish_reason", "unknown")
+        super().__init__(f"no text after {tokens} output tokens, stop reason: {reason}")
 
 
 class GuardVerdict(BaseModel):
@@ -88,6 +97,8 @@ def build_graph(
         system = answer_message(settings, state["context_mode"], state["context"])
         reply = await chat_model.ainvoke([system, *state["turns"]])
         answer, is_unknown = parse_reply(reply.text)
+        if not answer and not is_unknown:
+            raise EmptyReply(reply)
         return {"answer": answer, "is_unknown": is_unknown}
 
     graph = StateGraph(AnswerState)

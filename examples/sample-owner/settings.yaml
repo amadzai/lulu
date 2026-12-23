@@ -31,6 +31,7 @@ langsmith_tracing: false
 model:
   provider: anthropic
   name: claude-haiku-5-5
+  effort: low
 
 prices:
   claude-haiku-5-5:
@@ -48,6 +49,6 @@ prices:
 limits:
   message_chars: 500
   turns: 6
-  max_tokens: 400
+  max_tokens: 1000
   messages_per_minute: 10
   daily_budget_usd: 1
