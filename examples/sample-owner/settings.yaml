@@ -24,6 +24,10 @@ stuffing_threshold_tokens: 50000
 retrieval_k: 4
 prompt_caching: true
 
+message_logging: off
+log_retention_days: 30
+langsmith_tracing: false
+
 model:
   provider: anthropic
   name: claude-haiku-5-5

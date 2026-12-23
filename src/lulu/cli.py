@@ -1,4 +1,4 @@
-"""Command line: `lulu serve` runs the HTTP API, `lulu index` builds the search index."""
+"""Command line: `lulu serve`, `lulu index` and `lulu export`."""
 
 import argparse
 import os
@@ -9,6 +9,7 @@ import uvicorn
 
 from .app import DEFAULT_CACHE, create_app
 from .context_mode import choose_context_mode
+from .export import format_messages
 from .knowledge import load_knowledge_base
 from .prompt import format_knowledge_base
 from .search_index import build_search_index
@@ -42,6 +43,8 @@ def _parse_args() -> argparse.Namespace:
         "index", help="report the Context mode, and build the search index if it needs one"
     )
     index.set_defaults(run=_index)
+    export = commands.add_parser("export", help="print the saved messages")
+    export.set_defaults(run=_export)
     for command in (serve, index):
         _add_folder(command, "--instance", INSTANCE_ENV, DEFAULT_INSTANCE, "Instance folder")
         _add_folder(
@@ -51,7 +54,10 @@ def _parse_args() -> argparse.Namespace:
             DEFAULT_CACHE,
             "folder for the search index and the embedding model; safe to delete",
         )
-    _add_folder(serve, "--data", DATA_ENV, DEFAULT_DATA, "folder for logs and the budget counter")
+    for command in (serve, export):
+        _add_folder(
+            command, "--data", DATA_ENV, DEFAULT_DATA, "folder for logs and the budget counter"
+        )
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
     return parser.parse_args()
@@ -72,6 +78,13 @@ def _index(args: argparse.Namespace) -> None:
         return
     _, report = build_search_index(notes, args.cache)
     print(f"Search index: {report}.")
+
+
+def _export(args: argparse.Namespace) -> None:
+    path = args.data / STORE_FILE
+    if not path.exists():
+        raise SettingsError(f"No store at {path}. Set --data to the folder the server uses.")
+    print(format_messages(SqliteStore(path).saved_messages()))
 
 
 def main() -> None:

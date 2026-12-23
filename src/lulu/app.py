@@ -19,7 +19,14 @@ from langchain_core.messages import BaseMessage, SystemMessage
 from langgraph.graph.state import CompiledStateGraph
 
 from .budget import Budget
-from .chat_request import MAX_BODY_BYTES, ChatRequest, MessageTooLong
+from .chat_request import (
+    CONVERSATION_HEADER,
+    MAX_BODY_BYTES,
+    BadConversationId,
+    ChatRequest,
+    MessageTooLong,
+    read_conversation_id,
+)
 from .context_mode import choose_context_mode
 from .embeddings import ChunkEmbeddings
 from .graph import GENERATE, build_graph, is_declined
@@ -27,7 +34,12 @@ from .knowledge import Note, load_knowledge_base
 from .model import build_chat_model
 from .prompt import answer_message, format_knowledge_base, largest_retrieval
 from .protection import TURNSTILE_HEADER, build_protection
-from .request_log import CHAT_PATH, RequestLogMiddleware, RequestRecord
+from .request_log import (
+    CHAT_PATH,
+    RequestLogMiddleware,
+    RequestRecord,
+    regular_cleanup,
+)
 from .search_index import SearchIndex, build_search_index
 from .settings import Settings, load_secrets, load_settings
 from .store import Store
@@ -126,11 +138,15 @@ def _build_accepted_turns(
         """The turns for the model, or why the model must not be called."""
         if is_rate_limited:
             return "rate_limited"
+        record: RequestRecord = request.state.record
         try:
+            record.conversation_id = read_conversation_id(request.headers, settings)
             turns = body.to_messages(settings.limits)
+        except BadConversationId as error:
+            raise HTTPException(422, str(error)) from None
         except MessageTooLong as error:
             raise HTTPException(413, str(error)) from None
-        record: RequestRecord = request.state.record
+        record.message = turns[-1].text
         cost = cost_estimate(turns)
         if not budget.reserve(record.day, cost):
             return "resting"
@@ -179,15 +195,22 @@ def create_app(
     budget = Budget(store, settings.limits.daily_budget_usd)
     cost_estimate = build_cost_estimate(settings, largest_prompt)
     accepted_turns = _build_accepted_turns(settings, budget, cost_estimate, protect)
-    app = FastAPI(title="lulu")
+    app = FastAPI(title="lulu", lifespan=regular_cleanup(store, settings, now))
     app.add_exception_handler(RequestValidationError, _short_validation_error)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type", TURNSTILE_HEADER],
+        allow_headers=["Content-Type", TURNSTILE_HEADER, CONVERSATION_HEADER],
     )
-    app.add_middleware(RequestLogMiddleware, settings=settings, budget=budget, now=now, clock=clock)
+    app.add_middleware(
+        RequestLogMiddleware,
+        settings=settings,
+        budget=budget,
+        store=store,
+        now=now,
+        clock=clock,
+    )
 
     @app.get("/config")
     def public_settings() -> dict:
@@ -201,13 +224,16 @@ def create_app(
         record: RequestRecord = request.state.record
         if isinstance(turns, str):
             record.kind = turns
-            yield _text(settings.resting_message if turns == "resting" else RATE_LIMITED_MESSAGE)
+            record.reply = settings.resting_message if turns == "resting" else RATE_LIMITED_MESSAGE
+            yield _text(record.reply)
             yield _done(turns)
             return
         record.kind = "interrupted"  # stays so if the Visitor leaves before the done event
         async for event in _answer(graph, settings, turns, record):
             if event.event == "done":
                 record.kind = event.data["kind"]
+            else:
+                record.reply += event.data["text"]
             yield event
 
     return app

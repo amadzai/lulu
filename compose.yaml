@@ -6,6 +6,7 @@ services:
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set ANTHROPIC_API_KEY}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
     volumes:
       - ${LULU_INSTANCE_DIR:-./examples/sample-owner}:/instance:ro
       - lulu-data:/data

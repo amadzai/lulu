@@ -20,11 +20,6 @@ TURNS = [{"role": "visitor", "content": QUESTION}]
 NOW = datetime(2026, 12, 22, 9, 30, tzinfo=UTC)
 
 
-@pytest.fixture
-def store_path(tmp_path: Path) -> Path:
-    return tmp_path / "lulu.db"
-
-
 def logs(store_path: Path) -> list[dict[str, Any]]:
     """The rows an Owner sees when they open the store file."""
     with closing(sqlite3.connect(store_path)) as db:

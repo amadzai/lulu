@@ -28,6 +28,11 @@ def instance(tmp_path: Path) -> Path:
     return copy
 
 
+@pytest.fixture
+def store_path(tmp_path: Path) -> Path:
+    return tmp_path / "lulu.db"
+
+
 def change_settings(instance: Path, **changes: Any) -> None:
     """Set top-level keys in a copied Instance's settings file."""
     path = instance / "settings.yaml"

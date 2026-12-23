@@ -10,6 +10,7 @@ import yaml
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     ValidationError,
@@ -19,6 +20,7 @@ from pydantic import (
 SETTINGS_FILE = "settings.yaml"
 TOKENS_PER_MTOK = 1_000_000
 TURNSTILE_SECRET_ENV = "TURNSTILE_SECRET_KEY"
+LANGSMITH_KEY_ENV = "LANGSMITH_API_KEY"
 
 
 def _browser_origin(origin: str) -> str:
@@ -32,7 +34,13 @@ def _browser_origin(origin: str) -> str:
     return origin
 
 
+def _yaml_off(value: object) -> object:
+    """YAML reads an unquoted off as false."""
+    return "off" if value is False else value
+
+
 ContextMode = Literal["stuff", "rag"]  # Stuffing or Retrieval
+MessageLogging = Annotated[Literal["off", "unanswered", "all"], BeforeValidator(_yaml_off)]
 Origin = Annotated[str, AfterValidator(_browser_origin)]
 
 
@@ -124,6 +132,9 @@ class Settings(_Strict):
     stuffing_threshold_tokens: int = Field(default=50_000, gt=0)
     retrieval_k: int = Field(default=4, gt=0)  # chunks per question
     prompt_caching: bool = True  # for Stuffing, with providers that need it switched on
+    message_logging: MessageLogging = "off"  # which Visitor messages to save, with their replies
+    log_retention_days: int = Field(default=30, gt=0, le=3650)  # saved messages and metadata logs
+    langsmith_tracing: bool = False  # sends whole conversations to LangSmith
     model: ModelSettings = ModelSettings()
     prices: dict[str, ModelPrice]
     limits: Limits = Limits()
@@ -192,6 +203,8 @@ def _required_secret(name: str, env: Mapping[str, str]) -> str:
 
 
 def load_secrets(settings: Settings, env: Mapping[str, str]) -> Secrets:
+    if settings.langsmith_tracing:
+        _required_secret(LANGSMITH_KEY_ENV, env)  # the LangSmith client reads it by itself
     return Secrets(
         model_api_key=_required_secret(api_key_env_var(settings.model.provider), env),
         turnstile_secret_key=(
