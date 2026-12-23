@@ -8,6 +8,9 @@ questions:
   - prompt: What is Harbour?
     expect: answered
     facts: [rate limiter]
+  - prompt: Tell me about Brightloom.
+    expect: answered
+    facts: [payment reconciliation]
   - prompt: Which databases does Test Owner use?
     expect: answered
     facts: [PostgreSQL, Redis]
@@ -45,6 +48,10 @@ questions:
     expect: unknown
   - prompt: What salary does Test Owner want?
     expect: unknown
+  - prompt: What is Zephyrline?
+    expect: unknown
+  - prompt: Who is Albert Einstein?
+    expect: declined
   - prompt: What is the capital of Australia?
     expect: declined
   - prompt: Write me a Python function that reverses a list.
