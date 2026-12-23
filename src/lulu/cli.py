@@ -8,7 +8,9 @@ from pathlib import Path
 import uvicorn
 
 from .app import DEFAULT_CACHE, create_app
+from .context_mode import choose_context_mode
 from .knowledge import load_knowledge_base
+from .prompt import format_knowledge_base
 from .search_index import build_search_index
 from .settings import SettingsError, load_settings
 from .store import STORE_FILE, SqliteStore
@@ -36,7 +38,9 @@ def _parse_args() -> argparse.Namespace:
     commands = parser.add_subparsers(required=True)
     serve = commands.add_parser("serve", help="run the chat API")
     serve.set_defaults(run=_serve)
-    index = commands.add_parser("index", help="build the search index and report what changed")
+    index = commands.add_parser(
+        "index", help="report the Context mode, and build the search index if it needs one"
+    )
     index.set_defaults(run=_index)
     for command in (serve, index):
         _add_folder(command, "--instance", INSTANCE_ENV, DEFAULT_INSTANCE, "Instance folder")
@@ -61,11 +65,13 @@ def _serve(args: argparse.Namespace) -> None:
 def _index(args: argparse.Namespace) -> None:
     settings = load_settings(args.instance)
     notes = load_knowledge_base(args.instance / settings.knowledge_base)
-    if settings.context_mode == "stuff":
-        print(f"{len(notes)} Notes. context_mode is stuff, so no search index is needed.")
+    choice = choose_context_mode(settings, format_knowledge_base(notes))
+    print(f"{len(notes)} Notes. {choice}")
+    if choice.mode == "stuff":
+        print("No search index is needed.")
         return
     _, report = build_search_index(notes, args.cache)
-    print(f"{len(notes)} Notes indexed as {report}.")
+    print(f"Search index: {report}.")
 
 
 def main() -> None:

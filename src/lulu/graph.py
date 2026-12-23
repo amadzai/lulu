@@ -45,7 +45,7 @@ def is_declined(state: AnswerState | dict) -> bool:
 def build_graph(
     settings: Settings,
     notes: tuple[Note, ...],
-    search_index: SearchIndex | None,  # needed only for Retrieval
+    search_index: SearchIndex | None,  # None means Stuffing
     chat_model: BaseChatModel,
 ) -> CompiledStateGraph:
     # Built once per Instance so the Stuffed context is the same bytes on every request.
@@ -63,7 +63,7 @@ def build_graph(
         return END if is_declined(state) else "choose_context"
 
     def choose_context(state: AnswerState) -> dict:
-        return {"context_mode": settings.context_mode}
+        return {"context_mode": "stuff" if search_index is None else "rag"}
 
     def route_by_context_mode(state: AnswerState) -> ContextMode:
         return state["context_mode"]

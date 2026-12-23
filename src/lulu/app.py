@@ -20,6 +20,7 @@ from langgraph.graph.state import CompiledStateGraph
 
 from .budget import Budget
 from .chat_request import MAX_BODY_BYTES, ChatRequest, MessageTooLong
+from .context_mode import choose_context_mode
 from .embeddings import ChunkEmbeddings
 from .graph import GENERATE, build_graph, is_declined
 from .knowledge import Note, load_knowledge_base
@@ -145,9 +146,12 @@ def _open_context(
     cache_dir: Path,
     embeddings: ChunkEmbeddings | None,
 ) -> tuple[SearchIndex | None, str]:
-    """The search index if the Context mode needs one, and the largest context a reply can get."""
-    if settings.context_mode == "stuff":
-        return None, format_knowledge_base(notes)
+    """The search index if the mode is Retrieval, and the largest context a reply can get."""
+    knowledge_base = format_knowledge_base(notes)
+    choice = choose_context_mode(settings, knowledge_base)
+    logger.info("%s", choice)
+    if choice.mode == "stuff":
+        return None, knowledge_base
     search_index, report = build_search_index(notes, cache_dir, embeddings)
     logger.info("search index ready: %s", report)
     return search_index, largest_retrieval(report.chunks, settings.retrieval_k)

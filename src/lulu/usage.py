@@ -22,11 +22,20 @@ class Tokens:
     output: int
 
 
+def _byte_size(text: str) -> int:
+    return len(text.encode(errors="surrogatepass"))
+
+
+def estimate_prompt_tokens(text: str) -> int:
+    """Tokens in the Owner's own text. Not for a Visitor's text, which can be far denser."""
+    return _byte_size(text) // PROMPT_BYTES_PER_TOKEN
+
+
 def _most_tokens(message: BaseMessage) -> int:
-    size = len(message.text.encode(errors="surrogatepass"))
     if isinstance(message, SystemMessage):
-        return size // PROMPT_BYTES_PER_TOKEN  # the Owner's own text
-    return size  # a Visitor can choose text that needs one token per byte
+        return estimate_prompt_tokens(message.text)
+    # A Visitor can choose text that needs one token per byte.
+    return _byte_size(message.text)
 
 
 def _estimate(messages: list[BaseMessage], max_tokens: int) -> Tokens:

@@ -100,7 +100,9 @@ class Settings(_Strict):
     client_ip_header: str | None = Field(default=None, min_length=1)
     turnstile: Turnstile | None = None  # present: Turnstile is on
     knowledge_base: str = "notes"
-    context_mode: ContextMode = "stuff"
+    context_mode: Literal["auto", "stuff", "rag"] = "auto"
+    # auto retrieves from here up. Compared with an estimate that is more likely high than low.
+    stuffing_threshold_tokens: int = Field(default=50_000, gt=0)
     retrieval_k: int = Field(default=4, gt=0)  # chunks per question
     model: ModelSettings = ModelSettings()
     prices: dict[str, ModelPrice]

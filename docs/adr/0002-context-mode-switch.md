@@ -1,6 +1,6 @@
 # A token threshold chooses Stuffing or Retrieval
 
-lulu counts the Knowledge base's tokens at indexing time and uses Stuffing below a configured threshold and Retrieval above it (`context_mode: auto`, overridable to `stuff` or `rag`). Most Owners' Knowledge bases are small enough to fit in the prompt, where Stuffing cannot miss a fact and costs little with prompt caching; Retrieval is kept for larger Knowledge bases and is always run in the eval so it stays working even on instances that never use it live.
+lulu estimates the Knowledge base's tokens at indexing time (locally, from its size in bytes, so no API key is needed) and uses Stuffing below a configured threshold and Retrieval at or above it (`context_mode: auto`, overridable to `stuff` or `rag`). Most Owners' Knowledge bases are small enough to fit in the prompt, where Stuffing cannot miss a fact and costs little with prompt caching; Retrieval is kept for larger Knowledge bases and is always run in the eval so it stays working even on instances that never use it live.
 
 ## Considered Options
 

@@ -19,7 +19,8 @@ decline_topics:
 allowed_origins: []
 
 knowledge_base: notes
-context_mode: stuff
+context_mode: auto
+stuffing_threshold_tokens: 50000
 retrieval_k: 4
 
 model:

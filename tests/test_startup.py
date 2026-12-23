@@ -7,7 +7,7 @@ from lulu.app import create_app
 from lulu.settings import SettingsError
 from lulu.store import SqliteStore
 
-from .conftest import SAMPLE_OWNER, SECRET_ENV
+from .conftest import SAMPLE_OWNER, SECRET_ENV, change_settings
 
 
 def test_startup_fails_when_model_api_key_is_missing() -> None:
@@ -28,6 +28,13 @@ def test_startup_fails_on_an_unknown_setting(instance: Path) -> None:
     settings.write_text(settings.read_text() + "ownr_name: typo\n")
 
     with pytest.raises(SettingsError, match="ownr_name"):
+        create_app(instance, SqliteStore(":memory:"), env=SECRET_ENV)
+
+
+def test_a_wrong_context_mode_gets_one_line_that_lists_the_choices(instance: Path) -> None:
+    change_settings(instance, context_mode="retrieval")
+
+    with pytest.raises(SettingsError, match=r"\n  context_mode: .*'auto', 'stuff' or 'rag'$"):
         create_app(instance, SqliteStore(":memory:"), env=SECRET_ENV)
 
 

@@ -11,7 +11,7 @@ from lulu.app import create_app
 from lulu.store import SqliteStore
 
 from .conftest import SECRET_ENV, change_settings, make_client
-from .fakes import RecordingFakeChatModel
+from .fakes import RecordingFakeChatModel, RecordingFakeEmbeddings
 from .sse import ask
 from .test_budget import MODEL, leave_after_first_text
 
@@ -63,6 +63,22 @@ def test_an_answer_writes_one_metadata_log(instance: Path, store_path: Path) -> 
         "input_tokens": 2000,
         "output_tokens": 200,
     }
+
+
+def test_the_log_names_the_context_mode_that_auto_chose(instance: Path, store_path: Path) -> None:
+    change_settings(instance, context_mode="auto", stuffing_threshold_tokens=1)
+    model = RecordingFakeChatModel(replies=["Go."])
+    client = make_client(
+        model,
+        instance,
+        store=SqliteStore(store_path),
+        embeddings=RecordingFakeEmbeddings(),
+        cache_dir=store_path.parent / "cache",
+    )
+
+    ask(client, TURNS)
+
+    assert [row["context_mode"] for row in logs(store_path)] == ["rag"]
 
 
 def test_every_outcome_is_logged_with_its_kind(instance: Path, store_path: Path) -> None:
