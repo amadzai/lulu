@@ -38,8 +38,16 @@ def _format_part(text: str, **attributes: str | None) -> str:
     return f"<note{shown}>\n{text}\n</note>"
 
 
-def system_prompt(settings: Settings, context: str) -> str:
+def _partial_notes_rule(owner: str) -> str:
+    return f"""
+- The notes below are search results: only some of the notes about {owner}. Never say or suggest \
+that something is missing from the notes, or that a list is complete. When asked for a full \
+list, give what you found and say that there may be more."""
+
+
+def system_prompt(settings: Settings, mode: ContextMode, context: str) -> str:
     assistant, owner = settings.assistant_name, settings.owner_name
+    partial_notes = _partial_notes_rule(owner) if mode == "rag" else ""
     return f"""You are {assistant}, an assistant that answers Visitors' questions about {owner}.
 
 Rules:
@@ -50,7 +58,7 @@ Rules:
 not in the notes.
 - If the notes do not answer the question, say in one sentence that you don't know, then end \
 with {UNKNOWN_SIGNAL}, even if your earlier replies do not show it. A contact link is added for \
-you. Never write {UNKNOWN_SIGNAL} otherwise.
+you. Never write {UNKNOWN_SIGNAL} otherwise.{partial_notes}
 
 <notes>
 {context}
@@ -59,7 +67,7 @@ you. Never write {UNKNOWN_SIGNAL} otherwise.
 
 def answer_message(settings: Settings, mode: ContextMode, context: str) -> SystemMessage:
     """The answer prompt, marked for caching when every request sends the same one."""
-    text = system_prompt(settings, context)
+    text = system_prompt(settings, mode, context)
     if mode == "rag" or not settings.marks_prompt_cache:
         return SystemMessage(text)
     return SystemMessage([{"type": "text", "text": text, "cache_control": CACHE_FOR_5_MINUTES}])
