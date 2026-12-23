@@ -5,7 +5,7 @@ from itertools import groupby
 from .store import SavedMessage
 
 
-def _printable(text: str) -> str:
+def printable(text: str) -> str:
     """Escape what could control a terminal, and indent new lines so no text poses as an entry."""
     safe = "".join(
         char if char == "\n" or char.isprintable() else char.encode("unicode_escape").decode()
@@ -17,8 +17,8 @@ def _printable(text: str) -> str:
 def _format_message(saved: SavedMessage) -> str:
     return (
         f"{saved.time:%Y-%m-%d %H:%M} UTC, {saved.kind}\n"
-        f"  Visitor: {_printable(saved.message)}\n"
-        f"  Reply: {_printable(saved.reply)}\n"
+        f"  Visitor: {printable(saved.message)}\n"
+        f"  Reply: {printable(saved.reply)}\n"
     )
 
 

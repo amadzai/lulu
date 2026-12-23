@@ -1,6 +1,7 @@
 """Token usage of the model calls in one request, and what it cost."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
@@ -94,6 +95,16 @@ class UsageMeter(BaseCallbackHandler):
     @property
     def cost_usd(self) -> float:
         return sum(self._price.cost_usd(call) for call in self._calls.values())
+
+    @property
+    def cold_cost_usd(self) -> float:
+        """The cost if no earlier request had filled the prompt cache."""
+        return sum(
+            self._price.cost_usd(
+                replace(call, cache_write=call.cache_write + call.cache_read, cache_read=0)
+            )
+            for call in self._calls.values()
+        )
 
     def on_chat_model_start(
         self,

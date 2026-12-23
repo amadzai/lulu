@@ -175,24 +175,28 @@ def api_key_env_var(provider: str) -> str:
     return f"{provider.upper().replace('-', '_')}_API_KEY"
 
 
-def load_settings(instance_dir: Path) -> Settings:
-    path = instance_dir / SETTINGS_FILE
+def load_yaml[Model: BaseModel](path: Path, schema: type[Model], name: str) -> Model:
+    """Read and check one of the Owner's files. The name is for error messages."""
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        raise SettingsError(f"Settings file not found: {path}") from None
+        raise SettingsError(f"{name} not found: {path}") from None
     except yaml.YAMLError as error:
-        raise SettingsError(f"Settings file is not valid YAML: {path}\n{error}") from None
+        raise SettingsError(f"{name} is not valid YAML: {path}\n{error}") from None
     if not isinstance(raw, dict):
-        raise SettingsError(f"Settings file must be a mapping of keys to values: {path}")
+        raise SettingsError(f"{name} must be a mapping of keys to values: {path}")
     try:
-        return Settings.model_validate(raw)
+        return schema.model_validate(raw)
     except ValidationError as error:
         problems = "\n".join(
             f"  {'.'.join(str(part) for part in item['loc'])}: {item['msg']}"
             for item in error.errors()
         )
-        raise SettingsError(f"Invalid settings in {path}:\n{problems}") from None
+        raise SettingsError(f"{name} has problems: {path}\n{problems}") from None
+
+
+def load_settings(instance_dir: Path) -> Settings:
+    return load_yaml(instance_dir / SETTINGS_FILE, Settings, "Settings file")
 
 
 def _required_secret(name: str, env: Mapping[str, str]) -> str:

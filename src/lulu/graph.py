@@ -16,6 +16,7 @@ from .unknown import parse_reply
 
 GENERATE = "generate"
 
+ReplyKind = Literal["answered", "unknown", "declined"]
 GuardLabel = Literal["on_topic", "off_topic", "injection"]
 
 
@@ -40,6 +41,13 @@ class AnswerState(TypedDict):
 def is_declined(state: AnswerState | dict) -> bool:
     """Whether the input guard ended the graph with the fixed decline result."""
     return state.get("guard_label") in DECLINED_LABELS
+
+
+def reply_kind(final_state: dict) -> ReplyKind:
+    """How a graph that ran to its end replied."""
+    if is_declined(final_state):
+        return "declined"
+    return "unknown" if final_state["is_unknown"] else "answered"
 
 
 def build_graph(

@@ -12,6 +12,7 @@ from lulu.store import SqliteStore
 
 from .conftest import SECRET_ENV, change_settings, make_client
 from .fakes import RecordingFakeChatModel
+from .test_eval import LISBON, RUNS, run_eval
 from .test_message_logging import say
 
 TRACING_ENV = {**SECRET_ENV, "LANGSMITH_API_KEY": "ls-test-not-a-real-key"}
@@ -61,6 +62,15 @@ def test_nothing_is_traced_by_default_even_if_the_environment_says_so(
     client = make_client(RecordingFakeChatModel(replies=["Go."]))
 
     say(client, "Which languages?")
+    finish_sending()
+
+    assert [call for call in langsmith_calls if not call.startswith("GET")] == []
+
+
+def test_the_eval_is_not_traced_by_default_either(
+    instance: Path, langsmith_calls: list[str]
+) -> None:
+    run_eval(instance, RecordingFakeChatModel(replies=["Lisbon."] * RUNS), LISBON)
     finish_sending()
 
     assert [call for call in langsmith_calls if not call.startswith("GET")] == []

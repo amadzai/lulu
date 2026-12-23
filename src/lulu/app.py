@@ -29,7 +29,7 @@ from .chat_request import (
 )
 from .context_mode import choose_context_mode
 from .embeddings import ChunkEmbeddings
-from .graph import GENERATE, build_graph, is_declined
+from .graph import GENERATE, ReplyKind, build_graph, reply_kind
 from .knowledge import Note, load_knowledge_base
 from .model import build_chat_model
 from .prompt import answer_message, format_knowledge_base, largest_retrieval
@@ -55,7 +55,7 @@ UNKNOWN_MESSAGE = "I don't know."  # used only when the model sends the bare sig
 DEFAULT_CACHE = "cache"  # folder for the search index and the embedding model
 
 BlockedKind = Literal["rate_limited", "resting"]
-DoneKind = Literal["answered", "unknown", "declined", "error"] | BlockedKind
+DoneKind = ReplyKind | Literal["error"] | BlockedKind
 
 
 def _done(kind: DoneKind, **extra: object) -> ServerSentEvent:
@@ -68,16 +68,17 @@ def _text(text: str) -> ServerSentEvent:
 
 def _ending(settings: Settings, final_state: dict) -> list[ServerSentEvent]:
     """The events that close a reply once the graph has finished without an error."""
-    if is_declined(final_state):
+    kind = reply_kind(final_state)
+    if kind == "declined":
         return [
             _text(settings.decline_message),
-            _done("declined", suggested_questions=settings.suggested_questions),
+            _done(kind, suggested_questions=settings.suggested_questions),
         ]
-    if final_state["is_unknown"]:
+    if kind == "unknown":
         contact_link = _text(f"\n\n[{settings.contact.label}]({settings.contact.url})")
         fallback = [] if final_state["answer"] else [_text(UNKNOWN_MESSAGE)]
-        return [*fallback, contact_link, _done("unknown")]
-    return [_done("answered")]
+        return [*fallback, contact_link, _done(kind)]
+    return [_done(kind)]
 
 
 async def _answer(

@@ -1,6 +1,7 @@
-"""Command line: `lulu serve`, `lulu index` and `lulu export`."""
+"""Command line: `lulu serve`, `lulu index`, `lulu eval` and `lulu export`."""
 
 import argparse
+import asyncio
 import os
 import sys
 from pathlib import Path
@@ -9,6 +10,7 @@ import uvicorn
 
 from .app import DEFAULT_CACHE, create_app
 from .context_mode import choose_context_mode
+from .evaluate import evaluate
 from .export import format_messages
 from .knowledge import load_knowledge_base
 from .prompt import format_knowledge_base
@@ -43,9 +45,13 @@ def _parse_args() -> argparse.Namespace:
         "index", help="report the Context mode, and build the search index if it needs one"
     )
     index.set_defaults(run=_index)
+    evaluation = commands.add_parser(
+        "eval", help="ask the real model the Instance's eval questions; this costs money"
+    )
+    evaluation.set_defaults(run=_eval)
     export = commands.add_parser("export", help="print the saved messages")
     export.set_defaults(run=_export)
-    for command in (serve, index):
+    for command in (serve, index, evaluation):
         _add_folder(command, "--instance", INSTANCE_ENV, DEFAULT_INSTANCE, "Instance folder")
         _add_folder(
             command,
@@ -78,6 +84,11 @@ def _index(args: argparse.Namespace) -> None:
         return
     _, report = build_search_index(notes, args.cache)
     print(f"Search index: {report}.")
+
+
+def _eval(args: argparse.Namespace) -> None:
+    print("Asking the model. This can take a few minutes.", file=sys.stderr)
+    print(asyncio.run(evaluate(args.instance, args.cache)))
 
 
 def _export(args: argparse.Namespace) -> None:
