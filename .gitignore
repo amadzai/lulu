@@ -3,6 +3,7 @@
 CLAUDE.md
 docs/private/
 instance/
+.env
 /data/
 /cache/
 .venv/
