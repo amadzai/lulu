@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import BaseMessage
+from langchain_core.messages import BaseMessage, SystemMessage
 from langgraph.graph.state import CompiledStateGraph
 
 from .budget import Budget
@@ -25,7 +25,7 @@ from .embeddings import ChunkEmbeddings
 from .graph import GENERATE, build_graph, is_declined
 from .knowledge import Note, load_knowledge_base
 from .model import build_chat_model
-from .prompt import format_knowledge_base, largest_retrieval
+from .prompt import answer_message, format_knowledge_base, largest_retrieval
 from .protection import TURNSTILE_HEADER, build_protection
 from .request_log import CHAT_PATH, RequestLogMiddleware, RequestRecord
 from .search_index import SearchIndex, build_search_index
@@ -145,16 +145,17 @@ def _open_context(
     notes: tuple[Note, ...],
     cache_dir: Path,
     embeddings: ChunkEmbeddings | None,
-) -> tuple[SearchIndex | None, str]:
-    """The search index if the mode is Retrieval, and the largest context a reply can get."""
+) -> tuple[SearchIndex | None, SystemMessage]:
+    """The search index if the mode is Retrieval, and the largest prompt an answer can need."""
     knowledge_base = format_knowledge_base(notes)
     choice = choose_context_mode(settings, knowledge_base)
     logger.info("%s", choice)
     if choice.mode == "stuff":
-        return None, knowledge_base
+        return None, answer_message(settings, "stuff", knowledge_base)
     search_index, report = build_search_index(notes, cache_dir, embeddings)
     logger.info("search index ready: %s", report)
-    return search_index, largest_retrieval(report.chunks, settings.retrieval_k)
+    largest_context = largest_retrieval(report.chunks, settings.retrieval_k)
+    return search_index, answer_message(settings, "rag", largest_context)
 
 
 def create_app(
@@ -171,12 +172,12 @@ def create_app(
     settings = load_settings(instance_dir)
     secrets = load_secrets(settings, env)
     notes = load_knowledge_base(instance_dir / settings.knowledge_base)
-    search_index, largest_context = _open_context(settings, notes, cache_dir, embeddings)
+    search_index, largest_prompt = _open_context(settings, notes, cache_dir, embeddings)
     model = chat_model or build_chat_model(settings, secrets)
     graph = build_graph(settings, notes, search_index, model)
     protect = build_protection(settings, secrets, clock, turnstile_transport)
     budget = Budget(store, settings.limits.daily_budget_usd)
-    cost_estimate = build_cost_estimate(settings, largest_context)
+    cost_estimate = build_cost_estimate(settings, largest_prompt)
     accepted_turns = _build_accepted_turns(settings, budget, cost_estimate, protect)
     app = FastAPI(title="lulu")
     app.add_exception_handler(RequestValidationError, _short_validation_error)

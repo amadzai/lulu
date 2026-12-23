@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -54,11 +55,24 @@ class ModelSettings(_Strict):
     name: str = "claude-haiku-5-5"
 
 
+@dataclass(frozen=True)
+class Tokens:
+    """What one or more model calls used. The input includes both cache counts."""
+
+    input: int
+    output: int
+    cache_write: int = 0
+    cache_read: int = 0
+
+
 class TokenPrice(_Strict):
     """Dollars per million tokens."""
 
     input_per_mtok: float = Field(ge=0)
     output_per_mtok: float = Field(ge=0)
+    # Use the input price for a model that does not price these apart.
+    cache_write_per_mtok: float = Field(ge=0)
+    cache_read_per_mtok: float = Field(ge=0)
 
 
 class LongPromptPrice(TokenPrice):
@@ -68,10 +82,15 @@ class LongPromptPrice(TokenPrice):
 class ModelPrice(TokenPrice):
     long_prompt: LongPromptPrice | None = None  # some models cost more above a prompt length
 
-    def cost_usd(self, input_tokens: int, output_tokens: int) -> float:
+    def cost_usd(self, call: Tokens) -> float:
         long = self.long_prompt
-        price = long if long and input_tokens > long.above_tokens else self
-        cost = input_tokens * price.input_per_mtok + output_tokens * price.output_per_mtok
+        price = long if long and call.input > long.above_tokens else self
+        cost = (
+            (call.input - call.cache_write - call.cache_read) * price.input_per_mtok
+            + call.cache_write * price.cache_write_per_mtok
+            + call.cache_read * price.cache_read_per_mtok
+            + call.output * price.output_per_mtok
+        )
         return cost / TOKENS_PER_MTOK
 
 
@@ -104,6 +123,7 @@ class Settings(_Strict):
     # auto retrieves from here up. Compared with an estimate that is more likely high than low.
     stuffing_threshold_tokens: int = Field(default=50_000, gt=0)
     retrieval_k: int = Field(default=4, gt=0)  # chunks per question
+    prompt_caching: bool = True  # for Stuffing, with providers that need it switched on
     model: ModelSettings = ModelSettings()
     prices: dict[str, ModelPrice]
     limits: Limits = Limits()
@@ -113,6 +133,11 @@ class Settings(_Strict):
         if self.model.name not in self.prices:
             raise ValueError(f"prices must include the model in use, {self.model.name}")
         return self
+
+    @property
+    def marks_prompt_cache(self) -> bool:
+        """Whether to send Anthropic's cache marker, which other providers may reject."""
+        return self.prompt_caching and self.model.provider == "anthropic"
 
     def public(self) -> dict:
         """The subset a chat UI may see. Never add secrets here."""

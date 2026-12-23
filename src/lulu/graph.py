@@ -9,7 +9,7 @@ from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel
 
 from .knowledge import Note
-from .prompt import classifier_prompt, format_chunks, format_knowledge_base, system_prompt
+from .prompt import answer_message, classifier_prompt, format_chunks, format_knowledge_base
 from .search_index import SearchIndex
 from .settings import ContextMode, Settings
 from .unknown import parse_reply
@@ -77,8 +77,8 @@ def build_graph(
         return {"context": format_chunks(chunks)}
 
     async def generate(state: AnswerState) -> dict:
-        messages = [SystemMessage(system_prompt(settings, state["context"])), *state["turns"]]
-        reply = await chat_model.ainvoke(messages)
+        system = answer_message(settings, state["context_mode"], state["context"])
+        reply = await chat_model.ainvoke([system, *state["turns"]])
         answer, is_unknown = parse_reply(reply.text)
         return {"answer": answer, "is_unknown": is_unknown}
 

@@ -3,11 +3,11 @@ import threading
 import zlib
 from collections import Counter
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, cast
 
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessageChunk, BaseMessage
-from langchain_core.messages.ai import UsageMetadata
+from langchain_core.messages.ai import InputTokenDetails, UsageMetadata
 from langchain_core.outputs import ChatGenerationChunk, ChatResult
 from langchain_core.runnables import Runnable, RunnableLambda
 from pydantic import Field
@@ -31,6 +31,8 @@ class RecordingFakeChatModel(GenericFakeChatModel):
     gate: every classifier call waits for this event, so a request can be held open.
     usage: (input, output) tokens that every call reports in its last chunk, as real
     providers do. None: the provider reports no usage.
+    cached: how many of an answer's input tokens it reports as (written to, read from) the cache.
+    cache_write_name: the name it reports the written ones under.
     """
 
     calls: list[list[BaseMessage]] = Field(default_factory=list)
@@ -40,6 +42,8 @@ class RecordingFakeChatModel(GenericFakeChatModel):
     break_error: Exception = RuntimeError("stream broke")
     chunk_chars: int | None = None
     usage: tuple[int, int] | None = None
+    cached: tuple[int, int] | None = None
+    cache_write_name: str = "cache_creation"
     gate: threading.Event | None = None
 
     def __init__(
@@ -59,10 +63,14 @@ class RecordingFakeChatModel(GenericFakeChatModel):
             yield chunk
         if self.usage:
             input_tokens, output_tokens = self.usage
+            written, read = self.cached or (0, 0)
+            details = {self.cache_write_name: written, "cache_read": read}
+            # As langchain-anthropic reports them: the input total includes both.
             usage = UsageMetadata(
                 input_tokens=input_tokens,
                 output_tokens=output_tokens,
                 total_tokens=input_tokens + output_tokens,
+                input_token_details=cast(InputTokenDetails, details),
             )
             yield ChatGenerationChunk(message=AIMessageChunk(content="", usage_metadata=usage))
 

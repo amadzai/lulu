@@ -2,10 +2,14 @@
 
 from html import escape
 
+from langchain_core.messages import BaseMessage, SystemMessage
+
 from .chunks import Chunk
 from .knowledge import Note
-from .settings import Settings
+from .settings import ContextMode, Settings
 from .unknown import UNKNOWN_SIGNAL
+
+CACHE_FOR_5_MINUTES = {"type": "ephemeral"}  # Anthropic's name for its default lifetime
 
 
 def format_knowledge_base(notes: tuple[Note, ...]) -> str:
@@ -51,6 +55,18 @@ you. Never write {UNKNOWN_SIGNAL} otherwise.
 <notes>
 {context}
 </notes>"""
+
+
+def answer_message(settings: Settings, mode: ContextMode, context: str) -> SystemMessage:
+    """The answer prompt, marked for caching when every request sends the same one."""
+    text = system_prompt(settings, context)
+    if mode == "rag" or not settings.marks_prompt_cache:
+        return SystemMessage(text)
+    return SystemMessage([{"type": "text", "text": text, "cache_control": CACHE_FOR_5_MINUTES}])
+
+
+def is_marked_for_caching(message: BaseMessage) -> bool:
+    return any("cache_control" in block for block in message.content if isinstance(block, dict))
 
 
 def classifier_prompt(settings: Settings) -> str:

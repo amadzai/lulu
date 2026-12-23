@@ -1,25 +1,19 @@
 """Token usage of the model calls in one request, and what it cost."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
+from langchain_core.messages.ai import UsageMetadata
 from langchain_core.outputs import ChatGeneration, LLMResult
 
-from .prompt import classifier_prompt, system_prompt
-from .settings import Settings
+from .prompt import classifier_prompt, is_marked_for_caching
+from .settings import Settings, Tokens
 
 PROMPT_BYTES_PER_TOKEN = 3  # low on purpose, so an estimate is more likely too high than too low
 CALL_OVERHEAD_TOKENS = 600  # message framing, and the classifier's structured-output schema
-
-
-@dataclass(frozen=True)
-class Tokens:
-    input: int
-    output: int
 
 
 def _byte_size(text: str) -> int:
@@ -39,23 +33,38 @@ def _most_tokens(message: BaseMessage) -> int:
 
 
 def _estimate(messages: list[BaseMessage], max_tokens: int) -> Tokens:
-    """What one call may use: its prompt and a full-length reply."""
-    return Tokens(CALL_OVERHEAD_TOKENS + sum(map(_most_tokens, messages)), max_tokens)
+    """What one call may use: its prompt, not cached yet, and a full-length reply."""
+    return Tokens(
+        input=CALL_OVERHEAD_TOKENS + sum(map(_most_tokens, messages)),
+        output=max_tokens,
+        cache_write=sum(
+            _most_tokens(message) for message in messages if is_marked_for_caching(message)
+        ),
+    )
+
+
+def _reported(usage: UsageMetadata) -> Tokens:
+    details = usage.get("input_token_details", {})
+    # langchain-anthropic uses the second name, and zeroes the first, when it knows the lifetime.
+    writes = ("cache_creation", "ephemeral_5m_input_tokens")
+    return Tokens(
+        input=usage["input_tokens"],
+        output=usage["output_tokens"],
+        cache_write=sum(details.get(name) or 0 for name in writes),
+        cache_read=details.get("cache_read") or 0,
+    )
 
 
 def build_cost_estimate(
-    settings: Settings, largest_context: str
+    settings: Settings, largest_answer_prompt: SystemMessage
 ) -> Callable[[list[BaseMessage]], float]:
     """What a request with these turns may cost: one classifier call and one answer."""
     price = settings.prices[settings.model.name]
-    prompts = (
-        SystemMessage(classifier_prompt(settings)),
-        SystemMessage(system_prompt(settings, largest_context)),
-    )
+    prompts = (SystemMessage(classifier_prompt(settings)), largest_answer_prompt)
 
     def cost_estimate(turns: list[BaseMessage]) -> float:
         calls = [_estimate([prompt, *turns], settings.limits.max_tokens) for prompt in prompts]
-        return sum(price.cost_usd(call.input, call.output) for call in calls)
+        return sum(price.cost_usd(call) for call in calls)
 
     return cost_estimate
 
@@ -82,7 +91,7 @@ class UsageMeter(BaseCallbackHandler):
 
     @property
     def cost_usd(self) -> float:
-        return sum(self._price.cost_usd(call.input, call.output) for call in self._calls.values())
+        return sum(self._price.cost_usd(call) for call in self._calls.values())
 
     def on_chat_model_start(
         self,
@@ -103,8 +112,7 @@ class UsageMeter(BaseCallbackHandler):
             return
         message = generation.message
         if isinstance(message, AIMessage) and (usage := message.usage_metadata):
-            tokens = Tokens(usage["input_tokens"], usage["output_tokens"])
-            self._calls = {**self._calls, run_id: tokens}
+            self._calls = {**self._calls, run_id: _reported(usage)}
 
     def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:
         was_refused = isinstance(getattr(error, "status_code", None), int)

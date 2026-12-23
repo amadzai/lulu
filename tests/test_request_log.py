@@ -10,7 +10,7 @@ import pytest
 from lulu.app import create_app
 from lulu.store import SqliteStore
 
-from .conftest import SECRET_ENV, change_settings, make_client
+from .conftest import SECRET_ENV, change_settings, make_client, token_price
 from .fakes import RecordingFakeChatModel, RecordingFakeEmbeddings
 from .sse import ask
 from .test_budget import MODEL, leave_after_first_text
@@ -43,7 +43,7 @@ class SteppingClock:
 
 
 def test_an_answer_writes_one_metadata_log(instance: Path, store_path: Path) -> None:
-    change_settings(instance, prices={MODEL: {"input_per_mtok": 1, "output_per_mtok": 2}})
+    change_settings(instance, prices={MODEL: token_price(1, 2)})
     model = RecordingFakeChatModel(replies=["Go."], usage=(1000, 100))
     client = make_client(
         model, instance, store=SqliteStore(store_path), now=lambda: NOW, clock=SteppingClock()

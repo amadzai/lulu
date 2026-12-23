@@ -34,6 +34,16 @@ def change_settings(instance: Path, **changes: Any) -> None:
     path.write_text(yaml.safe_dump({**yaml.safe_load(path.read_text()), **changes}))
 
 
+def token_price(usd_in: float, usd_out: float) -> dict[str, float]:
+    """Prices per million tokens for a model that does not price cached tokens apart."""
+    return {
+        "input_per_mtok": usd_in,
+        "output_per_mtok": usd_out,
+        "cache_write_per_mtok": usd_in,
+        "cache_read_per_mtok": usd_in,
+    }
+
+
 def make_client(
     model: RecordingFakeChatModel, instance: Path = SAMPLE_OWNER, **options: Any
 ) -> TestClient:

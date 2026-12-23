@@ -14,7 +14,7 @@ from lulu.app import create_app
 from lulu.settings import SettingsError
 from lulu.store import LogEntry, SqliteStore
 
-from .conftest import SECRET_ENV, change_settings, make_client
+from .conftest import SECRET_ENV, change_settings, make_client, token_price
 from .fakes import ProviderHttpError, RecordingFakeChatModel, RecordingFakeEmbeddings
 from .sse import ask, parse_events
 
@@ -31,7 +31,7 @@ def set_budget(instance: Path, usd: float, **price: Any) -> None:
         instance,
         resting_message="Resting until tomorrow.",
         limits={"daily_budget_usd": usd},
-        prices={MODEL: {"input_per_mtok": 1, "output_per_mtok": 2, **price}},
+        prices={MODEL: {**token_price(1, 2), **price}},
     )
 
 
@@ -59,7 +59,7 @@ def test_a_declined_message_spends_only_the_classifier_call(instance: Path) -> N
 
 
 def test_a_long_prompt_is_priced_at_its_own_rate(instance: Path) -> None:
-    long_prompt = {"above_tokens": 100_000, "input_per_mtok": 5, "output_per_mtok": 10}
+    long_prompt = {"above_tokens": 100_000, **token_price(5, 10)}
     set_budget(instance, usd=1, long_prompt=long_prompt)
     at_threshold = RecordingFakeChatModel(replies=["Go."] * 9, usage=(100_000, 0))
     above = RecordingFakeChatModel(replies=["Go."] * 9, usage=(100_001, 0))
@@ -236,7 +236,7 @@ def test_spend_still_counts_when_the_store_cannot_save_it(
 
 
 def test_startup_fails_when_the_model_has_no_price(instance: Path) -> None:
-    change_settings(instance, prices={"another-model": {"input_per_mtok": 1, "output_per_mtok": 2}})
+    change_settings(instance, prices={"another-model": token_price(1, 2)})
 
     with pytest.raises(SettingsError, match=f"prices.*{MODEL}"):
         create_app(instance, SqliteStore(":memory:"), env=SECRET_ENV)
@@ -247,3 +247,62 @@ def test_startup_fails_when_the_store_cannot_be_opened(tmp_path: Path) -> None:
 
     with pytest.raises(SettingsError, match="Cannot open the store"):
         SqliteStore(tmp_path / "file" / "lulu.db")
+
+
+@pytest.mark.parametrize(
+    ("input_tokens", "cache_write_name", "usd"),
+    [
+        # The classifier's 100,000 at 1 dollar, then the answer's 10,000 at 1 dollar,
+        # 60,000 written at 2 and 30,000 read at 0.50.
+        (100_000, "cache_creation", 0.245),
+        (100_000, "ephemeral_5m_input_tokens", 0.245),
+        # One token more, at ten times the price: cached tokens count as length.
+        (100_001, "cache_creation", 2.45002),
+    ],
+)
+def test_cached_tokens_are_priced_at_their_own_rates(
+    instance: Path, tmp_path: Path, input_tokens: int, cache_write_name: str, usd: float
+) -> None:
+    prices = {
+        "input_per_mtok": 1,
+        "output_per_mtok": 0,
+        "cache_write_per_mtok": 2,
+        "cache_read_per_mtok": 0.5,
+    }
+    long_prompt = {"above_tokens": 100_000, **{name: usd * 10 for name, usd in prices.items()}}
+    change_settings(instance, prices={MODEL: {**prices, "long_prompt": long_prompt}})
+    model = RecordingFakeChatModel(
+        replies=["Go."],
+        usage=(input_tokens, 0),
+        cached=(60_000, 30_000),
+        cache_write_name=cache_write_name,
+    )
+    store = SqliteStore(tmp_path / "lulu.db")
+    now = datetime(2026, 12, 24, tzinfo=UTC)
+
+    ask(make_client(model, instance, store=store, now=lambda: now), TURNS)
+
+    assert store.spent_on(now.date()) == pytest.approx(usd)
+
+
+@pytest.mark.parametrize(("prompt_caching", "second"), [(True, "resting"), (False, "answered")])
+def test_a_marked_prompt_is_assumed_to_be_written_to_the_cache(
+    instance: Path, prompt_caching: bool, second: str
+) -> None:
+    # The provider reports no usage, so only the estimate can use the budget up.
+    set_budget(instance, usd=1, cache_write_per_mtok=10_000)
+    change_settings(instance, prompt_caching=prompt_caching)
+    client = make_client(RecordingFakeChatModel(replies=["Go."] * 9), instance)
+
+    assert kinds(client, 2) == ["answered", second]
+
+
+def test_a_running_request_reserves_the_price_of_a_cache_write(instance: Path) -> None:
+    set_budget(instance, usd=1, cache_write_per_mtok=10_000)
+    gate = threading.Event()
+    model = RecordingFakeChatModel(replies=["Go."] * 9, usage=(1, 2), gate=gate)
+    app = create_app(instance, SqliteStore(":memory:"), env=SECRET_ENV, chat_model=model)
+
+    kinds_seen = asyncio.run(kinds_with_one_request_held_open(app, gate))
+
+    assert kinds_seen == ["resting", "answered", "answered"]
