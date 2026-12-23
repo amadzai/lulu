@@ -12,7 +12,9 @@ from langchain_core.outputs import ChatGeneration, LLMResult
 from .prompt import classifier_prompt, is_marked_for_caching
 from .settings import Settings, Tokens
 
-PROMPT_BYTES_PER_TOKEN = 3  # low on purpose, so an estimate is more likely too high than too low
+# Low on purpose, so an estimate is more likely too high than too low: English Notes and
+# prompts measured 2.2 to 3.0 on claude-haiku-5-5.
+PROMPT_BYTES_PER_TOKEN = 2
 CALL_OVERHEAD_TOKENS = 600  # message framing, and the classifier's structured-output schema
 
 

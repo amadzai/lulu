@@ -203,7 +203,7 @@ def test_a_retrieval_request_reserves_only_the_chunks_it_may_send(
     for number in range(100):
         text = f"# Topic {number}\n\n{'word ' * 250}\n"
         (instance / "notes" / f"note{number}.md").write_text(text)
-    # Sending the whole Knowledge base costs about 0.04 dollars, and one chunk about 0.0004.
+    # Sending the whole Knowledge base costs about 0.06 dollars, and one chunk about 0.0006.
     set_budget(instance, usd=0.01, output_per_mtok=0)
     change_settings(instance, context_mode=context_mode, retrieval_k=1)
     gate = BriefGate()

@@ -62,8 +62,8 @@ def test_the_default_threshold_is_50_000_tokens(
 ) -> None:
     for note in (instance / "notes").rglob("*.md"):
         note.unlink()
-    # With its 25 characters of <note title="a"> tags, this is 150,000 bytes: 50,000 tokens.
-    at_threshold = "four " * 29_994 + "fives"
+    # With its 25 characters of <note title="a"> tags, this is 100,000 bytes: 50,000 tokens.
+    at_threshold = "four " * 19_994 + "fives"
     note = instance / "notes" / "a.md"
 
     note.write_text(at_threshold[1:])
