@@ -3,7 +3,7 @@
 .scratch
 .claude
 docs
-instance
+**/.env*
 data
 cache
 examples
