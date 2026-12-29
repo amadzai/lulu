@@ -2,7 +2,7 @@
 
 This puts your Instance on [Fly.io](https://fly.io), on your own subdomain, from your laptop. You need `flyctl`, a Fly account, and an Instance folder at `./instance` that works locally.
 
-Your Instance folder is copied into the image, and the image goes to your private Fly registry. Never put secrets in that folder.
+Your Instance folder is copied into the image, and the image goes to your private Fly registry. Never put secrets in that folder. Only the `deploy` stage of the `Dockerfile` copies it, so a plain `docker build` leaves it out.
 
 ## Settings for a public Instance
 
@@ -24,7 +24,7 @@ In `fly.toml`, set `primary_region` to the [region](https://docs.fly.io/referenc
 
 ## First deploy
 
-App names are unique across Fly, so pick your own:
+App names are unique across Fly, so pick your own. Every `fly` command below reads it from `FLY_APP`, so export it again in each new terminal:
 
 ```sh
 export FLY_APP=your-app-name
@@ -38,6 +38,8 @@ fly secrets import --stage
 ANTHROPIC_API_KEY=...
 TURNSTILE_SECRET_KEY=...
 ```
+
+Add `LANGSMITH_API_KEY` too if `langsmith_tracing` is on.
 
 Deploy:
 
@@ -65,9 +67,10 @@ curl https://chat.example.com/config
 
 ## Update
 
-After you change the Notes, the settings or the code, run the same command:
+After you change the Notes, the settings or the code, run this again:
 
 ```sh
+export FLY_APP=your-app-name
 fly deploy --ha=false
 ```
 
@@ -82,6 +85,6 @@ The second one prints the saved messages, if `message_logging` is on. The Machin
 
 ## What to know
 
-- **Sleep:** the Machine suspends when nobody uses it, and the next request wakes it. Set `min_machines_running = 1` to keep it awake.
-- **Log retention:** a sleeping Machine deletes nothing. Expired messages go at the next chat, the next start, or within an hour of being awake. Fly also takes daily snapshots of the volume, kept for one day (`snapshot_retention`), and these can hold messages that lulu has deleted.
+- **Sleep:** the Machine suspends when nobody uses it, and the next request wakes it. Fly doesn't promise to keep a suspended Machine's memory, for example after a deploy. lulu then starts from zero, which took about 6 seconds when measured. Set `min_machines_running = 1` to keep it awake.
+- **Log retention:** a sleeping Machine deletes nothing. Expired messages go at the next chat, the next start, or within an hour of being awake. Fly also takes daily snapshots of the volume, and these can hold messages that lulu has deleted. `snapshot_retention` keeps them for one day instead of Fly's usual five, so you also have only one day to recover a lost volume. It applies when the volume is created. To change it later, use `fly volumes update`.
 - **Spending:** `daily_budget_usd` limits the model's cost, not Fly's bill.
