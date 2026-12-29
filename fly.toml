@@ -1,0 +1,28 @@
+primary_region = "sin"
+
+[build]
+  build-target = "deploy"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/config"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "30s"
+
+[mounts]
+  source = "lulu_data"
+  destination = "/data"
+  initial_size = "1GB"
+  snapshot_retention = 1
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
