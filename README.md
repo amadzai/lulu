@@ -73,10 +73,10 @@ If the kind is `error`, the terminal that runs lulu shows why.
 
 ### With Docker
 
-Docker Compose runs the same sample, so you don't need uv. Put your key in a file named `.env` in the `lulu` folder, which Git ignores:
+Docker Compose runs the same sample, so you don't need uv. In the `lulu` folder, copy the example file and add your key as `MODEL_API_KEY`. Git ignores `.env`, so your key stays out of the repo.
 
-```
-MODEL_API_KEY=...
+```sh
+cp .env.example .env
 ```
 
 Then start it, and ask the same question as in step 3:
