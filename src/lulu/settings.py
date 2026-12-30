@@ -19,6 +19,7 @@ from pydantic import (
 
 SETTINGS_FILE = "settings.yaml"
 TOKENS_PER_MTOK = 1_000_000
+MODEL_KEY_ENV = "MODEL_API_KEY"  # the same name for every provider
 TURNSTILE_SECRET_ENV = "TURNSTILE_SECRET_KEY"
 LANGSMITH_KEY_ENV = "LANGSMITH_API_KEY"
 
@@ -172,11 +173,6 @@ class Secrets(BaseModel):
     turnstile_secret_key: str | None = Field(default=None, repr=False)  # set when Turnstile is on
 
 
-def api_key_env_var(provider: str) -> str:
-    # shortcut: assumes the <PROVIDER>_API_KEY naming; add a setting if a provider breaks it.
-    return f"{provider.upper().replace('-', '_')}_API_KEY"
-
-
 def load_yaml[Model: BaseModel](path: Path, schema: type[Model], name: str) -> Model:
     """Read and check one of the Owner's files. The name is for error messages."""
     try:
@@ -212,7 +208,7 @@ def load_secrets(settings: Settings, env: Mapping[str, str]) -> Secrets:
     if settings.langsmith_tracing:
         _required_secret(LANGSMITH_KEY_ENV, env)  # the LangSmith client reads it by itself
     return Secrets(
-        model_api_key=_required_secret(api_key_env_var(settings.model.provider), env),
+        model_api_key=_required_secret(MODEL_KEY_ENV, env),
         turnstile_secret_key=(
             _required_secret(TURNSTILE_SECRET_ENV, env) if settings.turnstile else None
         ),

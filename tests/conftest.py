@@ -13,7 +13,7 @@ from .fakes import RecordingFakeChatModel
 
 SAMPLE_OWNER = Path(__file__).parent.parent / "examples" / "sample-owner"
 FAKE_SECRET = "sk-test-not-a-real-key"
-SECRET_ENV = {"ANTHROPIC_API_KEY": FAKE_SECRET}
+SECRET_ENV = {"MODEL_API_KEY": FAKE_SECRET}
 
 
 @pytest.fixture

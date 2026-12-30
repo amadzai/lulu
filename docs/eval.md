@@ -3,7 +3,7 @@
 The eval asks the real model your own questions and scores the replies. It costs money, so it runs only when you start it, and its cost does not count towards the daily budget.
 
 ```sh
-export ANTHROPIC_API_KEY=...
+export MODEL_API_KEY=...
 uv run lulu eval --instance examples/sample-owner
 ```
 

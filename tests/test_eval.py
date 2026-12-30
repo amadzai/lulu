@@ -280,7 +280,7 @@ def test_the_command_names_a_missing_question_set(
 ) -> None:
     (instance / "eval.yaml").unlink()
 
-    monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET_ENV["ANTHROPIC_API_KEY"])
+    monkeypatch.setenv("MODEL_API_KEY", SECRET_ENV["MODEL_API_KEY"])
     monkeypatch.setattr("sys.argv", ["lulu", "eval", "--instance", str(instance)])
 
     with pytest.raises(SystemExit, match="lulu: Eval question set not found: .*eval.yaml"):

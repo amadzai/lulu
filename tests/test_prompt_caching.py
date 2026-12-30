@@ -58,6 +58,6 @@ def test_no_marker_is_sent_when_caching_is_off_or_cannot_be_used(
     instance: Path, settings: dict[str, Any]
 ) -> None:
     change_settings(instance, **settings)
-    env = {"ANTHROPIC_API_KEY": "sk-test", "OPENAI_API_KEY": "sk-test"}
+    env = {"MODEL_API_KEY": "sk-test"}
 
     assert not any(is_marked(prefix) for prefix in answer_prefixes(instance, env))

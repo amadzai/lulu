@@ -11,7 +11,7 @@ from .conftest import SAMPLE_OWNER, SECRET_ENV, change_settings
 
 
 def test_startup_fails_when_model_api_key_is_missing() -> None:
-    with pytest.raises(SettingsError, match="ANTHROPIC_API_KEY"):
+    with pytest.raises(SettingsError, match="MODEL_API_KEY"):
         create_app(SAMPLE_OWNER, SqliteStore(":memory:"), env={})
 
 
