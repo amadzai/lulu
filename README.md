@@ -80,7 +80,7 @@ export ANTHROPIC_API_KEY=...
 docker compose up --build
 ```
 
-The build downloads the embedding model from Hugging Face. If it stops with `429 Too Many Requests`, wait a few minutes and run it again.
+The build downloads the embedding model from Hugging Face. If it stops with `429 Too Many Requests`, Hugging Face is limiting your network: try again later, or use the steps above, which don't download the model while your notes are small.
 
 ## Make it yours
 
