@@ -46,9 +46,9 @@ Settings live in `settings.yaml` in the Instance folder. lulu reads them at star
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `limits.message_chars` | `500` | Longest Visitor message, in characters. |
-| `limits.turns` | `6` | Latest turns that reach the model. Older ones are dropped. |
+| `limits.turns` | `6` | Most turns that reach the model, counted from the latest. If the oldest of those is from the assistant, it is dropped too, so a UI should send full history and let lulu cut it. |
 | `limits.max_tokens` | `1000` | Most tokens the model may write per call, thinking included. |
-| `limits.messages_per_minute` | `10` | Requests per IP address per minute. Requests that fail a later check count too. |
+| `limits.messages_per_minute` | `10` | Requests per IP address per minute, or per /64 network for IPv6. A request that fails a later check usually counts too. |
 | `limits.daily_budget_usd` | `1` | Model spend per UTC day, in dollars, before the chat rests. |
 
 lulu works out spend from `prices`, not from your provider's bill. A request that has started always finishes, so the total can end slightly over the budget. Set a spending limit with your provider too.
@@ -61,7 +61,7 @@ lulu works out spend from `prices`, not from your provider's bill. A request tha
 | `log_retention_days` | `30` | Days until logs and saved messages are deleted, at most 3650. |
 | `langsmith_tracing` | `false` | Sends whole conversations to LangSmith. Needs `LANGSMITH_API_KEY`. |
 
-lulu always logs the time, kind, guard result, Context mode, tokens, cost and duration of each request. That log holds no message text and no IP address. If you save messages or turn on tracing, tell your Visitors, because `/config` doesn't.
+lulu always logs the time, kind, guard result, Context mode, tokens, cost and duration of each request. That log, in the data folder, holds no message text and no IP address. The terminal output is separate: it shows the IP address each request came from, which is the proxy's if you run behind one. If you save messages or turn on tracing, tell your Visitors, because `/config` doesn't.
 
 ### Model
 
@@ -95,7 +95,7 @@ Secrets come only from the environment.
 | `TURNSTILE_SECRET_KEY` | With `turnstile`. |
 | `LANGSMITH_API_KEY` | With `langsmith_tracing`. |
 
-`docker-compose.yml` passes these three on. It mounts the folder in `LULU_INSTANCE_DIR`, by default the sample.
+`compose.yaml` passes these three on. It mounts the folder in `LULU_INSTANCE_DIR`, by default the sample.
 
 ## Commands
 
@@ -165,7 +165,7 @@ Send the conversation so far, oldest turn first. lulu doesn't remember earlier r
 ```
 
 - `role` is `visitor` or `assistant`, and the last turn must be from the `visitor`.
-- `content` can't be empty.
+- `content` can't be empty. Very long assistant turns are cut.
 
 | Header | Needed | Meaning |
 | --- | --- | --- |
@@ -198,7 +198,7 @@ data: {"kind": "answered"}
 | `unknown` | The Notes don't hold the answer. The text ends with the contact link. |
 | `declined` | Off-topic or an injection attempt. The text is `decline_message`, and the event also has `suggested_questions`. |
 | `rate_limited` | Too many messages in the last minute. The text asks the Visitor to wait. |
-| `resting` | The daily budget is used up until the next UTC day. The text is `resting_message`. |
+| `resting` | The daily budget is used up until the next UTC day. Close to the limit it can also be brief, because running requests reserve their highest possible cost. The text is `resting_message`. |
 | `error` | Something failed. The text ends with an apology, sometimes after part of an answer. |
 
 Every kind comes with text to show, so a UI can treat them all alike.
@@ -209,7 +209,7 @@ A rejected request gets one of these statuses and no stream. The body is `{"deta
 
 | Status | Cause |
 | --- | --- |
-| 403 | The site is not in `allowed_origins`, or the Turnstile check failed. |
+| 403 | The site is not in `allowed_origins`, or the Turnstile check failed. A page on a site that isn't allowed sees only a network error, because the browser blocks the request first. |
 | 413 | A Visitor message is longer than `limits.message_chars`, or the body is over 256 KB. |
-| 422 | The body or the conversation ID is not valid. |
+| 422 | The body is not valid, or the conversation ID isn't while `message_logging` is `all`. |
 | 503 | Cloudflare could not check the Turnstile token. |

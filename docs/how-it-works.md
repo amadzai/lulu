@@ -11,12 +11,12 @@ flowchart LR
     G -->|off-topic or injection| D[Decline]
     G -->|on-topic| C{Context mode}
     C -->|small| S[Stuffing: all Notes]
-    C -->|large| R[Retrieval: best chunks]
+    C -->|large| R[Retrieval: best parts]
     S --> A[Answer]
     R --> A
 ```
 
-1. **Protection** needs no model. It checks the site, the rate limit, Turnstile, the message length and the daily budget.
+1. **Protection** needs no model. It checks the site, the rate limit, Turnstile (Cloudflare's bot check), the message length and the daily budget.
 2. **The input guard** is a first, small model call. It sorts the message as on-topic, off-topic or an injection attempt. It never sees the Notes, so nobody can get them out of it.
 3. **The Context mode** decides which facts go into the prompt.
 4. **The answer** is a second model call, told to use only those facts. If they don't hold the answer, it says so and lulu adds the contact link.
@@ -30,11 +30,11 @@ The model knows nothing about the Owner, so the facts must be in the prompt.
 | | In the prompt | Strength | Weakness |
 | --- | --- | --- | --- |
 | **Stuffing** | Every Note | No search, so no fact is missed on the way | Cost and time grow with the Notes |
-| **Retrieval** | The chunks that match the question | The prompt stays small | A bad search loses the answer |
+| **Retrieval** | The parts of Notes that match the question | The prompt stays small | A bad search loses the answer |
 
-Small collections don't need search. Anthropic says you can put the whole knowledge base in the prompt when it is smaller than 200,000 tokens [[1]](#sources). A 2024 paper reports that preloading all documents can match or beat retrieval when they are of a manageable size [[2]](#sources).
+A small Knowledge base doesn't need search. Anthropic says you can put the whole knowledge base in the prompt when it is smaller than 200,000 tokens [[1]](#sources). A 2024 paper reports that preloading all documents can match or beat retrieval when they are of a manageable size [[2]](#sources).
 
-Large ones do, so lulu switches. Claude Projects does something similar: it turns retrieval on when a project nears the context limit, and can turn it off again [[3]](#sources).
+A large one does, so lulu switches. Claude Projects does something similar: it turns retrieval on when a project nears the context limit, and can turn it off again [[3]](#sources).
 
 ### Where lulu switches
 
@@ -57,9 +57,9 @@ Everything goes into one SQLite file. When a Note changes, lulu embeds only the 
 - **By meaning**, comparing the question's vector with each chunk's. "Where did they work?" can find "Employment history", although they share no words.
 - **By words**, with BM25, a ranking formula built into SQLite's full-text search [[8]](#sources). It suits exact names and technical terms, which vectors can miss [[1]](#sources).
 
-A chunk scores 1 divided by its place in each ranking, and the two scores add up. Second by meaning and first by words gives 0.5 + 1 = 1.5. Third by meaning and absent by words gives 0.33. The best four chunks go into the prompt.
+A chunk scores 1 divided by its place in each ranking, and the two scores add up. Second by meaning and first by words gives 0.5 + 1 = 1.5. Third by meaning and absent by words gives 0.33. The best four chunks (`retrieval_k`) go into the prompt.
 
-In Anthropic's tests, adding contextual BM25 to contextual embeddings cut failed searches from 3.7% to 2.9%, and a reranking step cut them to 1.9% [[1]](#sources). Their setup isn't lulu's: a model wrote the context for each chunk, while lulu uses the title and headings. lulu has no reranking.
+In Anthropic's tests, adding word search to search by meaning cut failed searches from 3.7% to 2.9%. Reranking, where a second model re-sorts the results, cut them to 1.9% [[1]](#sources). Their setup isn't lulu's: a model wrote the context for each chunk, while lulu uses the title and headings. lulu has no reranking.
 
 **Where it is weak:**
 
@@ -86,10 +86,10 @@ lulu asks for caching only with Stuffing and Anthropic models. With Retrieval, t
 
 `lulu eval` asks each question three times per mode, and all three replies must pass. Results with Claude Haiku 5.5 on 2026-12-31 [[10]](#sources):
 
-| Instance | Questions | Stuffing | Retrieval |
+| Owner | Questions | Stuffing | Retrieval |
 | --- | --- | --- | --- |
-| The sample Owner | 19 | 19 passed | 17 passed |
-| A real Owner, about 3,000 tokens of Notes | 33 | 33 passed | 24 passed |
+| The sample | 19 | 19 passed | 17 passed |
+| A real one, about 3,000 tokens of Notes | 33 | 33 passed | 24 passed |
 
 On the real Instance, the search missed 11 of 40 facts. This supports Stuffing for small Notes, and it is a warning for large ones: near the threshold, run the eval before you rely on Retrieval. If it misses facts, first add a Note that gives an overview, such as a list of all projects. Then try a higher `retrieval_k`.
 
