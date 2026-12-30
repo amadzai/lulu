@@ -50,7 +50,7 @@ This runs lulu with the notes of a made-up person, Test Owner. You need [uv](htt
 2. Start lulu:
 
    ```sh
-   export ANTHROPIC_API_KEY=...
+   export MODEL_API_KEY=...
    uv run lulu serve --instance examples/sample-owner
    ```
 
@@ -73,10 +73,15 @@ If the kind is `error`, the terminal that runs lulu shows why.
 
 ### With Docker
 
-Docker Compose runs the same sample, so you don't need uv:
+Docker Compose runs the same sample, so you don't need uv. Put your key in a file named `.env` in the `lulu` folder, which Git ignores:
+
+```
+MODEL_API_KEY=...
+```
+
+Then start it, and ask the same question as in step 3:
 
 ```sh
-export ANTHROPIC_API_KEY=...
 docker compose up --build
 ```
 
