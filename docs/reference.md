@@ -71,7 +71,16 @@ lulu always logs the time, kind, guard result, Context mode, tokens, cost and du
 | `model.name` | `claude-haiku-5-5` | The provider's model ID. It must have an entry in `prices`. |
 | `model.effort` | none | How much the model thinks: `low`, `medium`, `high`, `xhigh` or `max`. When unset, the provider decides. Not every model accepts it. |
 
-lulu has only been run with Anthropic. To try another provider, install its LangChain package, for example `uv add langchain-openai`.
+#### Use another provider
+
+lulu has only been run with Anthropic, so treat this as untested. For OpenRouter, for example:
+
+1. Install the provider's LangChain package: `uv add langchain-openrouter`.
+2. Put your key for that provider in `MODEL_API_KEY`.
+3. In `settings.yaml`, set `model.provider` to `openrouter`, `model.name` to the provider's model ID, and add that ID to [`prices`](#prices). Remove `model.effort` unless you know the model accepts it.
+4. [Run the eval](eval.md). The model must support structured output, which the input guard uses.
+
+Prompt caching is only switched on for `anthropic`, so Stuffing can cost more elsewhere, even with Claude models.
 
 ### Prices
 
@@ -91,11 +100,11 @@ Secrets come only from the environment.
 
 | Variable | Needed |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | Always, for `anthropic`. Other providers follow the same pattern: `OPENAI_API_KEY` for `openai`. |
+| `MODEL_API_KEY` | Always. The API key of the provider in `model.provider`. |
 | `TURNSTILE_SECRET_KEY` | With `turnstile`. |
 | `LANGSMITH_API_KEY` | With `langsmith_tracing`. |
 
-`compose.yaml` passes these three on. It mounts the folder in `LULU_INSTANCE_DIR`, by default the sample.
+With Docker Compose, put them in a `.env` file next to `compose.yaml`. Every variable in that file reaches lulu. Compose mounts the folder in `LULU_INSTANCE_DIR`, by default the sample.
 
 ## Commands
 
