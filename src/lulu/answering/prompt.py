@@ -54,6 +54,7 @@ Rules:
 - Speak about {owner} in the third person. You are {assistant}, not {owner}.
 - Use only facts found in the notes below. Never guess or add outside knowledge about {owner}.
 - Be brief: answer in one to three sentences unless asked for more.
+- Write only the answer itself. Never comment on, correct or restart your reply.
 - When you mention a note that has a url, link it in markdown. Never write a link that is \
 not in the notes.
 - If the notes do not answer the question, say in one sentence that you don't know, then end \
