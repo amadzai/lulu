@@ -85,6 +85,6 @@ The second one prints the saved messages, if `message_logging` is on. The Machin
 
 ## What to know
 
-- **Sleep:** the Machine suspends when nobody uses it, and the next request wakes it. Fly doesn't promise to keep a suspended Machine's memory, for example after a deploy. lulu then starts from zero, which took about 6 seconds when measured. Set `min_machines_running = 1` to keep it awake.
+- **Sleep:** the Machine suspends when nobody uses it, and the next request wakes it. That took under a second when measured. Fly doesn't promise to keep a suspended Machine's memory, for example after a deploy. lulu then starts from zero, which took about 6 seconds. Set `min_machines_running = 1` to keep it awake.
 - **Log retention:** a sleeping Machine deletes nothing. Expired messages go at the next chat, the next start, or within an hour of being awake. Fly also takes daily snapshots of the volume, and these can hold messages that lulu has deleted. `snapshot_retention` keeps them for one day instead of Fly's usual five, so you also have only one day to recover a lost volume. It applies when the volume is created. To change it later, use `fly volumes update`.
 - **Spending:** `daily_budget_usd` limits the model's cost, not Fly's bill.
