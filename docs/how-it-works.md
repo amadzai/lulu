@@ -89,7 +89,7 @@ lulu asks for caching only with Stuffing and Anthropic models. With Retrieval, t
 | Owner | Questions | Stuffing | Retrieval |
 | --- | --- | --- | --- |
 | The sample | 19 | 19 passed | 17 passed |
-| A real one, about 3,000 tokens of Notes | 33 | 33 passed | 24 passed |
+| A real one, about 3,000 tokens of Notes | 33 | 33 passed | 23 passed |
 
 On the real Instance, the search missed 11 of 40 facts. This supports Stuffing for small Notes, and it is a warning for large ones: near the threshold, run the eval before you rely on Retrieval. If it misses facts, first add a Note that gives an overview, such as a list of all projects. Then try a higher `retrieval_k`.
 
