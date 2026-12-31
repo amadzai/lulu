@@ -19,7 +19,7 @@ flowchart LR
 1. **Protection** needs no model. It checks the site, the rate limit, Turnstile (Cloudflare's bot check), the message length and the daily budget.
 2. **The input guard** is a first, small model call. It sorts the message as on-topic, off-topic or an injection attempt. It never sees the Notes, so nobody can get them out of it.
 3. **The Context mode** decides which facts go into the prompt.
-4. **The answer** is a second model call, told to use only those facts. If they don't hold the answer, it says so and lulu adds the contact link.
+4. **The answer** is a second model call, told to use only those facts. If they don't hold the answer, it says that it doesn't know. It offers the contact link only for questions about hiring, working with or contacting the Owner.
 
 A declined message stops after the first call. Its reply is fixed text from the settings, so the model has no say in it.
 

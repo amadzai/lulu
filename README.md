@@ -11,7 +11,7 @@
 
 </div>
 
-lulu is a self-hosted chat API that answers questions about one person: you. You write markdown notes about your work, and visitors to your site ask about them. When your notes don't hold the answer, lulu says so and gives your contact link.
+lulu is a self-hosted chat API that answers questions about one person: you. You write markdown notes about your work, and visitors to your site ask about them. When your notes don't hold the answer, lulu says so. When someone asks about hiring or reaching you, it gives your contact link.
 
 > [!NOTE]
 > lulu is the API only. You bring the chat UI, and the [API reference](docs/reference.md#api) has what you need to build one.

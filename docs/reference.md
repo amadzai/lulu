@@ -17,7 +17,7 @@ Settings live in `settings.yaml` in the Instance folder. lulu reads them at star
 | `owner_name` | required | The person the assistant answers questions about. |
 | `assistant_name` | required | What the assistant calls itself. |
 | `contact.label` | required | Text of the contact link. |
-| `contact.url` | required | Where the contact link goes. `mailto:` works. |
+| `contact.url` | required | Where the contact link goes. `mailto:` works. The assistant gives the link only for questions about hiring, working with or contacting the Owner. |
 | `suggested_questions` | `[]` | Questions for the UI to offer. |
 | `decline_message` | required | The reply to an off-topic message or an injection attempt. |
 | `resting_message` | required | The reply once the daily budget is used up. |
@@ -204,7 +204,7 @@ data: {"kind": "answered"}
 | `kind` | Meaning |
 | --- | --- |
 | `answered` | A normal answer. |
-| `unknown` | The Notes don't hold the answer. The text ends with the contact link. |
+| `unknown` | The Notes don't hold the answer. The UI can offer `contact` from `/config` here. |
 | `declined` | Off-topic or an injection attempt. The text is `decline_message`, and the event also has `suggested_questions`. |
 | `rate_limited` | Too many messages in the last minute. The text asks the Visitor to wait. |
 | `resting` | The daily budget is used up until the next UTC day. Close to the limit it can also be brief, because running requests reserve their highest possible cost. The text is `resting_message`. |

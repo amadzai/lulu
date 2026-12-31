@@ -49,7 +49,7 @@ The fixed reply, set by the Owner, that an off-topic message or an injection att
 _Avoid_: Refusal, rejection
 
 **Unknown answer**:
-A reply that says the Knowledge base does not hold the answer and gives the Owner's contact link.
+A reply that says the assistant does not know, because the Knowledge base does not hold the answer.
 _Avoid_: Fallback, no-answer
 
 **Resting**:
