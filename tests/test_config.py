@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from .conftest import FAKE_SECRET
@@ -24,3 +25,8 @@ def test_public_settings_never_contain_secrets(client: TestClient) -> None:
     response = client.get("/config")
 
     assert FAKE_SECRET not in response.text
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
+def test_no_automatic_api_pages(client: TestClient, path: str) -> None:
+    assert client.get(path).status_code == 404

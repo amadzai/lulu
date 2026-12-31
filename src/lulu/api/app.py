@@ -195,7 +195,7 @@ def create_app(
     budget = Budget(store, settings.limits.daily_budget_usd)
     cost_estimate = build_cost_estimate(settings, largest_prompt)
     accepted_turns = _build_accepted_turns(settings, budget, cost_estimate, protect)
-    app = FastAPI(title="lulu", lifespan=regular_cleanup(store, settings, now))
+    app = FastAPI(title="lulu", openapi_url=None, lifespan=regular_cleanup(store, settings, now))
     app.add_exception_handler(RequestValidationError, _short_validation_error)
     app.add_middleware(
         CORSMiddleware,
