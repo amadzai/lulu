@@ -67,7 +67,7 @@ def test_k_sets_how_many_chunks_reach_the_model(
 ) -> None:
     client = rag_client(instance, model, embeddings, k=3)
 
-    assert prompt_for(client, model, HARBOUR).count("</note>") == 3
+    assert prompt_for(client, model, HARBOUR).count("</fact>") == 3
 
 
 def test_a_chunk_carries_its_note_title_heading_path_and_url(
@@ -82,8 +82,8 @@ def test_a_chunk_carries_its_note_title_heading_path_and_url(
     prompt = prompt_for(client, model, "Career jobs at Acme dates")  # words only in the headings
 
     assert (
-        '<note title="Career" section="Jobs &gt; Acme &gt; Dates" url="https://example.com/cv">\n'
-        "2015 to 2018, zookeeper.\n</note>"
+        '<fact title="Career" section="Jobs &gt; Acme &gt; Dates" url="https://example.com/cv">\n'
+        "2015 to 2018, zookeeper.\n</fact>"
     ) in prompt
 
 
@@ -131,7 +131,7 @@ def test_code_does_not_disturb_the_headings_around_it(
 
     prompt = prompt_for(client, model, "install the zeppelin setup")
 
-    assert f'section="Setup">\n{code}\n</note>' in prompt
+    assert f'section="Setup">\n{code}\n</fact>' in prompt
 
 
 def test_underlined_headings_count_as_headings(
@@ -142,7 +142,7 @@ def test_underlined_headings_count_as_headings(
 
     prompt = prompt_for(client, model, "Career Acme zookeeper")
 
-    assert 'section="Career &gt; Acme">\nZookeeper.\n</note>' in prompt
+    assert 'section="Career &gt; Acme">\nZookeeper.\n</fact>' in prompt
 
 
 def test_a_heading_without_text_is_still_found(
@@ -296,7 +296,7 @@ def test_reindexing_unchanged_notes_adds_nothing_twice(
 
     client = rag_client(instance, model, embeddings, k=99)
 
-    assert prompt_for(client, model, HARBOUR).count("</note>") == 5
+    assert prompt_for(client, model, HARBOUR).count("</fact>") == 5
 
 
 def test_reindexing_removes_a_deleted_note(

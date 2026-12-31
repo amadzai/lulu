@@ -55,8 +55,8 @@ def test_each_note_carries_its_title_and_only_its_own_url(
     ask(client, [QUESTION])
 
     prompt = prompt_text(fake_model)
-    assert '<note title="Harbour" url="https://example.com/harbour">' in prompt
-    assert '<note title="Stack">' in prompt
+    assert '<fact title="Harbour" url="https://example.com/harbour">' in prompt
+    assert '<fact title="Stack">' in prompt
     assert prompt.count(" url=") == 1
 
 

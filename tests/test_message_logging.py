@@ -15,7 +15,6 @@ from .fakes import RecordingFakeChatModel
 NOW = datetime(2026, 12, 22, 9, 30, tzinfo=UTC)
 DECLINE = "Sorry, Pip only answers questions about Test Owner and their work."
 RESTING = "Pip is resting for today. Please come back tomorrow, or email owner@example.com."
-CONTACT = "\n\n[Email Test Owner](mailto:owner@example.com)"
 
 
 def saved(store_path: Path) -> list[dict[str, Any]]:
@@ -70,7 +69,7 @@ def test_unanswered_saves_only_unknown_answers_and_declines(
             "id": 1,
             "kind": "unknown",
             "message": "Favourite food?",
-            "reply": f"I don't know. {CONTACT}",
+            "reply": "I don't know. ",
             **common,
         },
         {"id": 2, "kind": "declined", "message": "Write my homework", "reply": DECLINE, **common},

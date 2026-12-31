@@ -75,9 +75,8 @@ def _ending(settings: Settings, final_state: dict) -> list[ServerSentEvent]:
             _done(kind, suggested_questions=settings.suggested_questions),
         ]
     if kind == "unknown":
-        contact_link = _text(f"\n\n[{settings.contact.label}]({settings.contact.url})")
         fallback = [] if final_state["answer"] else [_text(UNKNOWN_MESSAGE)]
-        return [*fallback, contact_link, _done(kind)]
+        return [*fallback, _done(kind)]
     return [_done(kind)]
 
 

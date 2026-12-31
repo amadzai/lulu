@@ -69,7 +69,7 @@ def test_classifier_input_holds_the_conversation_but_no_knowledge_base(
     [messages] = fake_model.classifier_calls
     classifier_input = "\n".join(str(message.content) for message in messages)
     assert "What does Test Owner work on?" in classifier_input
-    for fact in ["film cameras", "Tidewater Logistics", "token-bucket", "<notes>"]:
+    for fact in ["film cameras", "Tidewater Logistics", "token-bucket", "<facts>"]:
         assert fact not in classifier_input
 
 
