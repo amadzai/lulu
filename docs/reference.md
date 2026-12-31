@@ -16,6 +16,7 @@ Settings live in `settings.yaml` in the Instance folder. lulu reads them at star
 | --- | --- | --- |
 | `owner_name` | required | The person the assistant answers questions about. |
 | `assistant_name` | required | What the assistant calls itself. |
+| `personality` | none | How the assistant talks, in your own words, such as "You are a cheerful parrot. Keep it casual." It changes the tone, not the facts. When unset, the assistant is friendly and plain. |
 | `contact.label` | required | Text of the contact link. |
 | `contact.url` | required | Where the contact link goes. `mailto:` works. The assistant gives the link only for questions about hiring, working with or contacting the Owner. |
 | `suggested_questions` | `[]` | Questions for the UI to offer. |

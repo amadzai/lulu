@@ -1,7 +1,9 @@
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
-from .conftest import make_client
+from .conftest import change_settings, make_client
 from .fakes import RecordingFakeChatModel
 from .sse import answer_text, ask
 
@@ -132,3 +134,13 @@ def test_an_empty_reply_is_shown_as_an_error(reply: str) -> None:
 
     assert answer_text(events).strip() == "Oops, something went wrong. Please try again."
     assert events[-1] == ("done", {"kind": "error"})
+
+
+def test_personality_reaches_the_answer_prompt_but_not_the_input_guard(instance: Path) -> None:
+    change_settings(instance, personality="You are a parrot.")
+    model = RecordingFakeChatModel(replies=["Squawk."])
+
+    ask(make_client(model, instance), [QUESTION])
+
+    assert "You are a parrot." in prompt_text(model)
+    assert "You are a parrot." not in str(model.classifier_calls)

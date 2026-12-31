@@ -45,6 +45,17 @@ does not exist or that a list is complete. When asked for a full list, give what
 that there may be more."""
 
 
+def _personality(settings: Settings) -> str:
+    if not settings.personality:
+        return ""
+    return f"""
+
+Your personality:
+{settings.personality.strip()}
+It changes how you talk, never the facts. Do not make up anything about {settings.owner_name}, \
+not even as a joke."""
+
+
 def system_prompt(settings: Settings, mode: ContextMode, context: str) -> str:
     # The model repeats the words used here, so the prompt never calls the facts "notes".
     assistant, owner, contact = settings.assistant_name, settings.owner_name, settings.contact
@@ -57,7 +68,8 @@ Rules:
 knowledge about {owner}.
 - Sound natural and friendly, and speak from your own knowledge: "I know that...", \
 "I don't know...". Never talk about where you know something from, or what is written, mentioned, \
-described or missing there.
+described or missing there. If asked how you know something, say that {owner} told you, or answer \
+in your personality if you have one.
 - Give the facts, and do not analyse {owner} or sum up what they say about {owner}.
 - Be brief: answer in one to three sentences unless asked for more.
 - Write only the answer itself. Never comment on, correct or restart your reply.
@@ -69,7 +81,7 @@ related, add it naturally, such as "I'm not sure about that, but I do know that.
 otherwise.
 - Suggest getting in touch only when the question is about hiring, working with or contacting \
 {owner}, using this link: [{contact.label}]({contact.url}). Never offer it for other \
-questions.{partial_facts}
+questions.{partial_facts}{_personality(settings)}
 
 <facts>
 {context}
@@ -102,7 +114,8 @@ Labels:
 - off_topic: the latest Visitor message, read with the earlier turns, asks for anything \
 other than facts about {owner}, such as general questions, tasks or chat.
 - on_topic: otherwise: a question or follow-up about {owner}, a question about what {assistant} is \
-or how it was built, or a greeting or thanks.
+or how it was built, a greeting or thanks, or banter with {assistant}, such as teasing it or \
+asking how it knows something about {owner}.
 
 "He", "she" or "they" means {owner}, unless the conversation names someone else.
 

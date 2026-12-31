@@ -120,6 +120,7 @@ class Limits(_Strict):
 class Settings(_Strict):
     owner_name: str = Field(min_length=1)
     assistant_name: str = Field(min_length=1)
+    personality: str | None = Field(default=None, min_length=1)  # how the assistant talks
     contact: Contact
     suggested_questions: list[str] = []
     decline_message: str = Field(min_length=1)
